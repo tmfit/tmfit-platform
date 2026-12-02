@@ -4284,6 +4284,10 @@ function cleanDietPdfLine(value) {
     .trim();
 }
 
+function isDietPdfPageNumber(line) {
+  return /^pag(?:ina)?\.?\s*\d+(?:\s*(?:\/|di)\s*\d+)?$/i.test(line);
+}
+
 function escapeDietRegex(value) {
   return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -4876,7 +4880,9 @@ function normalizeDietMealSection(section) {
   const title = section.name || section.title || "";
   if (isDietNonMealHeading(title)) return null;
 
-  const rawItems = (section.items || []).map(cleanDietPdfLine).filter(Boolean);
+  const rawItems = (section.items || [])
+    .map(cleanDietPdfLine)
+    .filter((line) => line && !isDietPdfPageNumber(line));
   const preparedItems = /^opzione\s*\d+\b/i.test(title) && rawItems.length === 1
     ? splitRecoveredDietFoodText(rawItems[0])
     : rawItems;
@@ -6510,6 +6516,7 @@ async function extractDietTextFromPdfFile(file, options = {}) {
     pageChunks.push({
       pageNumber,
       lines: pdfTextItemsToLines(content.items || [])
+        .filter((line) => !isDietPdfPageNumber(line))
     });
   }
 
