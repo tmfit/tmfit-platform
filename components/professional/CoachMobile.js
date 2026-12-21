@@ -148,16 +148,61 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
     });
   }
 
+  const [deviceEnabled,setDeviceEnabled]=useState(false);
+  async function coachDeviceRequest(action,endpoint) {
+    const {data}=await database.auth.getSession();
+    const token=data?.session?.access_token;
+    if(!token)throw new Error("auth");
+    const result=await fetch("/api/coach-workouts/activate",{method:"POST",
+      headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+      body:JSON.stringify({action,endpoint}),cache:"no-store"});
+    const payload=await result.json().catch(()=>({}));
+    if(!result.ok)throw new Error(payload.error||"unavailable");
+    return payload;
+  }
+  useEffect(()=>{
+    if(!linked||typeof navigator==="undefined"||!navigator.serviceWorker)return;
+    let cancelled=false;
+    (async()=>{
+      try{
+        const reg=await navigator.serviceWorker.getRegistration();
+        const sub=await reg?.pushManager?.getSubscription();
+        if(!sub)return;
+        const result=await coachDeviceRequest("status",sub.endpoint);
+        if(!cancelled)setDeviceEnabled(Boolean(result.enabled));
+      }catch{}
+    })();
+    return()=>{cancelled=true;};
+  },[linked,database,session.user.id]);
+
   async function enable() {
     if (pushBusy) return;
+    if(linked && window.location.origin!=="https://app.tmfit.it"){
+      setPush("Per attivare le notifiche su iPhone usa app.tmfit.it dopo la pubblicazione, non l’anteprima.");
+      return;
+    }
     setPushBusy(true);
     setPush("Attivazione…");
     try {
+      if(linked&&deviceEnabled){
+        const reg=await navigator.serviceWorker.getRegistration();
+        const sub=await reg?.pushManager?.getSubscription();
+        if(!sub)throw new Error("subscription");
+        await coachDeviceRequest("disable",sub.endpoint);
+        setDeviceEnabled(false);setPush("Notifiche report disattivate su questo dispositivo.");
+        return;
+      }
       const result = await onPushActivation();
+      if(result.ok && linked){
+        await coachDeviceRequest("enable",result.subscription.endpoint);
+        setDeviceEnabled(true);
+        setPush("Notifiche report attive su questo dispositivo. Il servizio verifica le nuove sedute ogni 5 minuti.");
+        return;
+      }
       setPush(result.ok ? "Dispositivo registrato per le notifiche. La consegna richiede il servizio push attivo." :
         result.status === "install_required" ? "Su iPhone: Condividi → Aggiungi alla schermata Home, poi apri TMFIT da lì." :
         result.status === "denied" ? "Consenti le notifiche nelle impostazioni." : "Attivazione non riuscita. Riprova.");
-    } catch { setPush("Attivazione non riuscita. Riprova."); }
+    } catch { setPush("Attivazione non riuscita. Riprova: le notifiche report non sono ancora confermate."); }
     finally { setPushBusy(false); }
   }
 
@@ -180,7 +225,7 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
       <section className="rounded-3xl bg-[#07111f] p-4 text-white">
         <p className="text-xs font-black uppercase tracking-wider text-teal-300">Allenamenti ricevuti</p>
         <div className="mt-2 flex items-center justify-between"><div><p className="text-3xl font-black">{unread}</p><p className="text-sm text-slate-300">Da leggere</p></div>
-          <button type="button" onClick={enable} disabled={pushBusy} className="flex items-center gap-2 rounded-xl bg-teal-300 px-3 py-3 text-xs font-black text-[#07111f]"><Bell size={17}/> Attiva notifiche</button></div>
+          <button type="button" onClick={enable} disabled={pushBusy} className="flex items-center gap-2 rounded-xl bg-teal-300 px-3 py-3 text-xs font-black text-[#07111f]"><Bell size={17}/> {linked && deviceEnabled ? "Disattiva notifiche" : "Attiva notifiche"}</button></div>
         {push && <p role="status" className="mt-2 text-xs text-slate-200">{push}</p>}
       </section>
       <section className={styles + " p-3"}><div className="flex items-center gap-2">
