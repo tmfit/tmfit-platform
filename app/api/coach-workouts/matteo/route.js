@@ -46,6 +46,22 @@ export async function GET(request) {
       return respond({logs});
     }
     const clients=await paged(()=>db.from("clients").select("id,first_name,last_name").eq("professional_id",link.professionalId).order("id"));
+    if(request.nextUrl.searchParams.get("recent")==="1"){
+      const names=new Map(clients.map(c=>[String(c.id),[c.first_name,c.last_name].filter(Boolean).join(" ")||"Cliente TMFIT"]));
+      const recent=[];
+      const cutoff=new Date(Date.now()-7*86400000).toISOString();
+      for(let i=0;i<clients.length;i+=50){
+        const ids=clients.slice(i,i+50).map(c=>c.id);
+        const {data:rows,error:recentError}=await db.from("workout_sessions")
+          .select("id,client_id,completed_at,updated_at,created_at,status")
+          .in("client_id",ids).or("status.eq.completed,completed_at.not.is.null")
+          .gte("updated_at",cutoff).order("updated_at",{ascending:false}).order("id",{ascending:false}).limit(100);
+        if(recentError)throw recentError;
+        recent.push(...(rows||[]));
+      }
+      recent.sort((a,b)=>new Date(b.updated_at||b.completed_at||b.created_at)-new Date(a.updated_at||a.completed_at||a.created_at));
+      return respond({reports:recent.slice(0,100).map(row=>({id:row.id,client_name:names.get(String(row.client_id))||"Cliente TMFIT"}))});
+    }
     const sessions=[];
     for(let i=0;i<clients.length;i+=50){
       const ids=clients.slice(i,i+50).map(c=>c.id);
