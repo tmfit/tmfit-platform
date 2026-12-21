@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Activity, Bell, Check, ChevronRight, ClipboardCheck, Dumbbell, LogOut, RefreshCw, X } from "lucide-react";
+import { Activity, ArrowLeft, Bell, Check, ChevronRight, ClipboardCheck, Dumbbell, LogOut, RefreshCw, X } from "lucide-react";
 
 const styles = "rounded-2xl border border-slate-200 bg-white";
 const name = (client) => [client?.first_name, client?.last_name].filter(Boolean).join(" ") || "Cliente TMFIT";
@@ -20,7 +20,16 @@ async function paged(query) {
   }
 }
 
-export default function CoachMobile({ database, session, userProfile, onLogout, onFull, onPushActivation }) {
+async function fetchLinked(database, sessionId) {
+  const {data} = await database.auth.getSession();
+  const token = data?.session?.access_token;
+  if (!token) throw new Error("Accesso richiesto");
+  const url = "/api/coach-workouts/matteo" + (sessionId ? "?session=" + encodeURIComponent(sessionId) : "");
+  const res = await fetch(url,{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+  if(!res.ok) throw new Error("Accesso o aggiornamento non disponibile");
+  return res.json();
+}
+export default function CoachMobile({ database, session, userProfile, onLogout, onFull, onPushActivation, linked=false, onBack }) {
   const userId = session.user.id;
   const readKey = "tmfit_prof_read_activity_" + userId;
   const [clients, setClients] = useState([]);
@@ -53,6 +62,15 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
       if (inFlight || cancelled) return;
       inFlight = true;
       try {
+        if (linked) {
+          const result = await fetchLinked(database);
+          if (!cancelled) {
+            setClients(result.clients || []);
+            setSessions((result.sessions || []).filter(done).sort((a,b) => new Date(time(b)) - new Date(time(a))));
+            setError("");
+          }
+          return;
+        }
         const owners = await paged(() => database.from("clients").select("id,first_name,last_name,professional_id")
           .eq("professional_id", userId).order("id"));
         const results = [];
@@ -77,15 +95,15 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
     const interval = setInterval(load, 60000);
     const onVisible = () => { if (document.visibilityState === "visible") void load(); };
     document.addEventListener("visibilitychange", onVisible);
-    const channel = database.channel("tmfit-mobile-coach-" + userId)
+    const channel = linked ? null : database.channel("tmfit-mobile-coach-" + userId)
       .on("postgres_changes", { event: "*", schema: "public", table: "workout_sessions" }, (event) => {
         if (document.visibilityState === "visible" && done(event.new || {})) {
           clearTimeout(refreshTimer);
           refreshTimer = setTimeout(load, 750);
         }
       }).subscribe();
-    return () => { cancelled = true; clearInterval(interval); clearTimeout(refreshTimer); document.removeEventListener("visibilitychange", onVisible); database.removeChannel(channel); };
-  }, [database, userId, refresh]);
+    return () => { cancelled = true; clearInterval(interval); clearTimeout(refreshTimer); document.removeEventListener("visibilitychange", onVisible); if (channel) database.removeChannel(channel); };
+  }, [database, userId, refresh, linked]);
 
   const byClient = useMemo(() => new Map(clients.map((client) => [String(client.id), client])), [clients]);
   const unread = sessions.filter((item) => !reads.includes("session:" + item.id)).length;
@@ -114,13 +132,13 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
     setLogs([]);
     setDetail("loading");
     const id = selectedOwner;
-    paged(() => database.from("workout_set_logs")
+    (linked ? fetchLinked(database, selectedId).then(result => result.logs || []) : paged(() => database.from("workout_set_logs")
       .select("*,workout_exercises(exercise_name),workout_sessions!inner(client_id)")
-      .eq("session_id", selectedId).eq("workout_sessions.client_id", id).order("id"))
+      .eq("session_id", selectedId).eq("workout_sessions.client_id", id).order("id")))
       .then((rows) => { if (!cancelled) { setLogs(rows); setDetail("ready"); } })
       .catch(() => { if (!cancelled) setDetail("error"); });
     return () => { cancelled = true; };
-  }, [selectedId, database, selectedOwner]);
+  }, [selectedId, database, selectedOwner, linked]);
 
   function markRead(item) {
     setReads((old) => {
@@ -155,7 +173,7 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
       <div className="mx-auto flex max-w-[480px] items-center justify-between gap-3">
         <div><p className="text-[11px] font-black uppercase tracking-[.25em] text-teal-300">TMFIT · Professionista</p>
           <h1 className="mt-1 text-2xl font-black">Centro attività</h1></div>
-        <button type="button" aria-label="Esci" onClick={onLogout} className="grid h-11 w-11 place-items-center rounded-2xl border border-white/10 bg-white/10"><LogOut size={20}/></button>
+        <button type="button" aria-label={linked ? "Torna alla tua scheda" : "Esci"} onClick={linked ? onBack : onLogout} className="grid h-11 w-11 place-items-center rounded-2xl border border-white/10 bg-white/10">{linked ? <ArrowLeft size={20}/> : <LogOut size={20}/>}</button>
       </div>
     </header>
     <main className="mx-auto max-w-[480px] space-y-3 px-4 py-4 pb-24">
@@ -181,7 +199,7 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
           {notes(item) && <p className="mt-1 line-clamp-2 text-xs font-semibold text-teal-800">{notes(item)}</p>}</div><ChevronRight size={19} className="mt-2 shrink-0 text-slate-400"/>
       </button>)}
       {visible.length > limit && <button type="button" onClick={()=>setLimit((n)=>n+20)} className={styles+" w-full p-3 text-sm font-bold"}>Mostra altre attività</button>}
-      <button type="button" onClick={onFull} className={styles+" flex w-full items-center justify-center gap-2 p-3 text-sm font-bold"}><Activity size={17}/> Apri area admin completa</button>
+      {!linked && <button type="button" onClick={onFull} className={styles+" flex w-full items-center justify-center gap-2 p-3 text-sm font-bold"}><Activity size={17}/> Apri area admin completa</button>}
     </main>
     {selected && <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-2" role="dialog" aria-modal="true" aria-label="Riepilogo allenamento">
       <div className="max-h-[90dvh] w-full max-w-[480px] overflow-y-auto rounded-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
