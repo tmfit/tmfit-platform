@@ -154,7 +154,7 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
     setPush("Attivazione…");
     try {
       const result = await onPushActivation();
-      setPush(result.ok ? "Notifiche attivate sul dispositivo" :
+      setPush(result.ok ? "Dispositivo registrato per le notifiche. La consegna richiede il servizio push attivo." :
         result.status === "install_required" ? "Su iPhone: Condividi → Aggiungi alla schermata Home, poi apri TMFIT da lì." :
         result.status === "denied" ? "Consenti le notifiche nelle impostazioni." : "Attivazione non riuscita. Riprova.");
     } catch { setPush("Attivazione non riuscita. Riprova."); }
@@ -172,7 +172,7 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
     <header className="sticky top-0 z-30 bg-[#07111f] p-4 text-white shadow-xl">
       <div className="mx-auto flex max-w-[480px] items-center justify-between gap-3">
         <div><p className="text-[11px] font-black uppercase tracking-[.25em] text-teal-300">TMFIT · Professionista</p>
-          <h1 className="mt-1 text-2xl font-black">Centro attività</h1></div>
+          <h1 className="mt-1 text-2xl font-black">{linked ? "Report utenti" : "Centro attività"}</h1></div>
         <button type="button" aria-label={linked ? "Torna alla tua scheda" : "Esci"} onClick={linked ? onBack : onLogout} className="grid h-11 w-11 place-items-center rounded-2xl border border-white/10 bg-white/10">{linked ? <ArrowLeft size={20}/> : <LogOut size={20}/>}</button>
       </div>
     </header>
