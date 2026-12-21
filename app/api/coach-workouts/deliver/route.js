@@ -18,6 +18,7 @@ async function deliver() {
   const now = new Date().toISOString();
   const { data: jobs, error } = await db.from("coach_workout_outbox").select("*")
     .is("sent_at", null).lte("next_attempt_at", now).lt("attempts", 10)
+    .gte("created_at",new Date(Date.now()-86400000).toISOString())
     .or("lease_until.is.null,lease_until.lt." + now).order("next_attempt_at").limit(15);
   if (error) return NextResponse.json({ error: "Queue unavailable" }, { status: 503 });
   let processed = 0;
@@ -43,25 +44,27 @@ async function deliver() {
       if (roleError) throw roleError;
       if (owner?.professional_id === job.professional_id && profile?.role === "professional" &&
           (workout?.status === "completed" || workout?.completed_at)) {
-        const { data: subscriptions, error: subError } = await db.from("push_subscriptions")
-          .select("id,user_id,subscription").eq("user_id",job.professional_id).eq("enabled",true).is("client_id",null);
-        if (subError) throw subError;
-        const recipients = [...(subscriptions || [])];
+        const recipients = [];
         const { data: mobileLinks, error: linksError } = await db.from("coach_mobile_links")
           .select("user_id").eq("professional_id",job.professional_id).eq("enabled",true);
         if (linksError) throw linksError;
         for (const mobileLink of mobileLinks || []) {
           const linked = await linkedMatteoCoach(db, mobileLink.user_id);
           if (linked && linked.professionalId === job.professional_id) {
+            const { data: devices, error: devicesError } = await db.from("coach_push_devices")
+              .select("subscription_id,activated_at").eq("user_id",linked.userId).eq("enabled",true)
+              .lte("activated_at",job.created_at);
+            if (devicesError) throw devicesError;
+            if (!devices?.length) continue;
             const { data: mobileSubs, error: mobileError } = await db.from("push_subscriptions")
               .select("id,user_id,subscription").eq("user_id",linked.userId)
-              .eq("client_id",linked.clientId).eq("enabled",true);
+              .eq("client_id",linked.clientId).eq("enabled",true).in("id",devices.map(d=>d.subscription_id));
             if (mobileError) throw mobileError;
             recipients.push(...(mobileSubs || []));
           }
         }
         const payload = JSON.stringify({ type: "coach_workout", title: "TMFIT · Nuovo allenamento",
-          body: "È disponibile un nuovo riepilogo. Apri TMFIT per visualizzarlo.",
+          body: "Un cliente ha completato l’allenamento. Apri il suo riepilogo.",
           url: "/?coach_session=" + encodeURIComponent(job.session_id),
           tag: "tmfit-coach-" + job.session_id });
         await Promise.all(recipients.map(async (sub) => {
