@@ -23527,6 +23527,31 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
   const [remoteWorkoutSessions, setRemoteWorkoutSessions] = useState([]);
   const [workoutCalendarPlans, setWorkoutCalendarPlans] = useState([]);
   const [workoutPlayer, setWorkoutPlayer] = useState(null);
+  const [coachView, setCoachView] = useState(false);
+  const [coachMobileViewport, setCoachMobileViewport] = useState(false);
+  const [coachLinked, setCoachLinked] = useState(false);
+  const canOpenMatteoCoach = canSync && online && coachLinked;
+  useEffect(() => {
+    let cancelled = false;
+    setCoachLinked(false);
+    if (!canSync || !online || !coachMobileViewport || !session.access_token) return;
+    fetch("/api/coach-workouts/matteo?access=1", {cache:"no-store",headers:{Authorization:"Bearer "+session.access_token}})
+      .then(async (res) => res.ok && Boolean((await res.json()).allowed))
+      .then((allowed) => {if (!cancelled) setCoachLinked(Boolean(allowed));})
+      .catch(() => {});
+    return () => {cancelled = true;};
+  }, [canSync, online, coachMobileViewport, session.access_token]);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    const update = () => setCoachMobileViewport(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
+    if (canOpenMatteoCoach && coachMobileViewport && !workoutPlayer &&
+        new URLSearchParams(window.location.search).has("coach_session")) setCoachView(true);
+  }, [canOpenMatteoCoach, coachMobileViewport, workoutPlayer]);
   const [workoutPlayerVersion, setWorkoutPlayerVersion] = useState(0);
   const [workoutOpenError, setWorkoutOpenError] = useState("");
   const failedWorkoutOpen = useRef(null);
@@ -24633,6 +24658,15 @@ function getExerciseHistory(exercise) {
     .filter(Boolean)
     .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
+  if (coachView && canOpenMatteoCoach && coachMobileViewport && !workoutPlayer) return <CoachMobile
+    database={supabase} session={session} userProfile={userProfile} linked
+    onBack={() => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("coach_session");
+      window.history.replaceState(null, "", url.pathname + url.search);
+      setCoachView(false);
+    }}
+    onPushActivation={() => enableTmfitPushNotifications(userId, client.id)} />;
   return (
     <div className="tmfit-client-stage min-h-[100dvh] bg-[#07111f] text-slate-950">
       <style>{`
@@ -24720,6 +24754,9 @@ function getExerciseHistory(exercise) {
           </button>
 
           <div className="flex items-center gap-2">
+            {canOpenMatteoCoach && coachMobileViewport && <button type="button" onClick={() => setCoachView(true)}
+              className="flex h-10 shrink-0 items-center gap-1.5 rounded-2xl bg-teal-300 px-2.5 text-xs font-black text-[#07111f]"
+              aria-label="Apri riepiloghi clienti"><ClipboardCheck size={17} /> Coach</button>}
             <button
               type="button"
               onClick={openClientPosts}
