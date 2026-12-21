@@ -31,6 +31,7 @@ import {
   writeWorkout
 } from "../lib/workout-offline.mjs";
 import TmfitPdfComposer from "../components/professional/TmfitPdfComposer";
+import CoachMobile from "../components/professional/CoachMobile";
 import {
   Activity,
   Bell,
@@ -10577,7 +10578,7 @@ export default function Home() {
 
   if (liveProfile && workoutLegalAccepted(liveProfile)) {
     if (liveProfile.role === "professional") {
-      return <ProfessionalDashboard key={userId} session={session} userProfile={liveProfile} onLogout={handleLogout} />;
+      return <ProfessionalEntry key={userId} session={session} userProfile={liveProfile} onLogout={handleLogout} />;
     }
   } else if (liveProfile) {
     return <LegalAcceptanceScreen session={session} onAccepted={(updated) => {
@@ -10625,7 +10626,32 @@ export default function Home() {
     </Card>
   </div>;
 }
-function ProfessionalDashboard({ session, userProfile, onLogout }) {
+function ProfessionalEntry(props) {
+  const [mobile, setMobile] = useState(false);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    const update = () => setMobile(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  if (mobile && !full) return <CoachMobile {...props} database={supabase}
+    onFull={() => setFull(true)}
+    onPushActivation={() => enableTmfitPushNotifications(props.session.user.id, null)} />;
+  return <ProfessionalDashboard {...props} onMobile={mobile ? () => setFull(false) : undefined} />;
+}
+async function loadMonitorSessions(clientId) {
+  const rows = [];
+  for (let from = 0; ; from += 250) {
+    const result = await supabase.from("workout_sessions").select("*").eq("client_id", clientId)
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, from + 249);
+    if (result.error) return result;
+    rows.push(...(result.data || []));
+    if ((result.data || []).length < 250) return { data: rows, error: null };
+  }
+}
+function ProfessionalDashboard({ session, userProfile, onLogout, onMobile }) {
   const [activeTab, setActiveTab] = usePersistedState("tmfit_pro_tab", "dashboard");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = usePersistedState(
@@ -10977,7 +11003,7 @@ const [savingPrivateNote, setSavingPrivateNote] = useState(false);
       .on(
         "postgres_changes",
         {
-          event: "UPDATE",
+          event: "*",
           schema: "public",
           table: "workout_sessions"
         },
@@ -10991,7 +11017,7 @@ const [savingPrivateNote, setSavingPrivateNote] = useState(false);
               Number(row.completed_sets) > 0 ||
               Boolean(row.completed_at));
 
-          if (!completed) return;
+          if (!completed || (payload?.eventType === "UPDATE" && payload?.old?.status === "completed")) return;
           if (lastWorkoutNoticeIdRef.current === String(row.id)) return;
 
           lastWorkoutNoticeIdRef.current = String(row.id);
@@ -11251,14 +11277,9 @@ async function loadTemplates() {
     if (planError) console.warn(planError.message);
     setPlans(normalizePlans(planData || []));
 
-    const { data: sessionData } = await supabase
-      .from("workout_sessions")
-      .select("*")
-      .eq("client_id", numericClientId)
-      .order("created_at", { ascending: false })
-      .limit(60);
-
-    setSessions(sessionData || []);
+    const { data: sessionData, error: sessionError } = await loadMonitorSessions(numericClientId);
+    if (sessionError) console.warn(sessionError.message);
+    else setSessions(sessionData || []);
 
     const { data: logData } = await supabase
       .from("workout_set_logs")
@@ -11509,12 +11530,7 @@ if (historyError) {
     if (!numericClientId) return;
 
     const [sessionResult, logResult, checkinResult, photoResult] = await Promise.all([
-      supabase
-        .from("workout_sessions")
-        .select("*")
-        .eq("client_id", numericClientId)
-        .order("created_at", { ascending: false })
-        .limit(60),
+      loadMonitorSessions(numericClientId),
       supabase
         .from("workout_set_logs")
         .select(
@@ -14682,6 +14698,7 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
   </div>
 </div>
 
+          {onMobile && <button type="button" onClick={onMobile} className="rounded-xl bg-teal-300 px-3 py-2 text-sm font-bold text-slate-950">Coach</button>}
           <Button
             onClick={onLogout}
             className="border border-white/10 bg-white/10 text-white"
@@ -21724,6 +21741,8 @@ function CoachMonitorPanel({
     : photos;
   const [selectedCheckinDetail, setSelectedCheckinDetail] = useState(null);
   const [selectedWorkoutReport, setSelectedWorkoutReport] = useState(null);
+  const [reportLimit, setReportLimit] = useState(12);
+  const [detailState, setDetailState] = useState("idle");
 
   function formatDate(value, includeTime = false) {
     if (!value) return "—";
@@ -21810,9 +21829,8 @@ function CoachMonitorPanel({
     logsBySession.get(sessionId).push(log);
   });
 
-  const workoutReports = visibleSessions
-    .map((sessionItem) => {
-      const sessionLogs = [...(logsBySession.get(String(sessionItem.id)) || [])].sort(
+  function buildWorkoutReport(sessionItem, exactLogs) {
+      const sessionLogs = [...(exactLogs ?? logsBySession.get(String(sessionItem.id)) ?? [])].sort(
         (left, right) => {
           const leftTime = new Date(left.created_at || 0).getTime();
           const rightTime = new Date(right.created_at || 0).getTime();
@@ -21837,8 +21855,8 @@ function CoachMonitorPanel({
         exerciseGroups.get(exerciseKey).sets.push(log);
       });
 
-      const completedSets = sessionLogs.filter((log) => log.completed !== false).length;
-      const plannedSets = plannedSetsForSession(sessionItem);
+      const completedSets = Math.max(Number(sessionItem.completed_sets) || 0, sessionLogs.filter((log) => log.completed !== false).length);
+      const plannedSets = Number(sessionItem.planned_sets) || plannedSetsForSession(sessionItem);
       const totalVolume = sessionLogs.reduce((sum, log) => {
         const load = Number(log.load_kg) || 0;
         const reps = Number(log.reps_done) || 0;
@@ -21854,7 +21872,7 @@ function CoachMonitorPanel({
 
       return {
         session: sessionItem,
-        date: sessionItem.created_at || sessionItem.session_date,
+        date: sessionItem.completed_at || sessionItem.created_at || sessionItem.session_date,
         title: linked?.day?.title || linkedPlan?.title || "Allenamento",
         planTitle: linkedPlan?.title || "Programma",
         completedSets,
@@ -21867,16 +21885,47 @@ function CoachMonitorPanel({
         averageRir: rirValues.length
           ? rirValues.reduce((sum, value) => sum + value, 0) / rirValues.length
           : null,
-        durationSeconds: Number(sessionItem.duration_seconds) || 0,
-        sessionRpe: Number(sessionItem.session_rpe) || null,
-        sessionFeeling: sessionItem.session_feeling || "",
-        clientNotes: sessionItem.client_notes || "",
+        durationSeconds: Number(sessionItem.duration_seconds) || (Number(sessionItem.duration_minutes) || 0) * 60,
+        sessionRpe: Number(sessionItem.session_rpe || sessionItem.perceived_effort) || null,
+        sessionFeeling: sessionItem.session_feeling || sessionItem.feeling || "",
+        clientNotes: sessionItem.client_notes || sessionItem.notes || "",
         exerciseCount: exerciseGroups.size,
         exercises: Array.from(exerciseGroups.values())
       };
-    })
-    .filter((report) => report.completedSets > 0)
+    }
+  const workoutReports = visibleSessions.map((item) => buildWorkoutReport(item))
+    .filter((report) => report.completedSets > 0 || report.session.status === "completed" || report.session.completed_at || report.clientNotes)
     .sort((left, right) => new Date(right.date || 0) - new Date(left.date || 0));
+
+  useEffect(() => {
+    setSelectedWorkoutReport(null);
+    setReportLimit(12);
+  }, [clientId]);
+
+  const selectedReportId = selectedWorkoutReport?.session?.id;
+  useEffect(() => {
+    if (!selectedReportId || !clientId) return;
+    let cancelled = false;
+    setDetailState("loading");
+    (async () => {
+      const rows = [];
+      for (let from = 0; ; from += 250) {
+        const { data, error } = await supabase.from("workout_set_logs")
+          .select("*, workout_exercises(exercise_name), workout_sessions!inner(client_id, session_date)")
+          .eq("session_id", selectedReportId).eq("workout_sessions.client_id", Number(clientId))
+          .order("id").range(from, from + 249);
+        if (error) throw error;
+        rows.push(...(data || []));
+        if ((data || []).length < 250) break;
+      }
+      if (!cancelled) {
+        setSelectedWorkoutReport((current) => current?.session?.id === selectedReportId
+          ? buildWorkoutReport(current.session, rows) : current);
+        setDetailState("ready");
+      }
+    })().catch(() => { if (!cancelled) setDetailState("error"); });
+    return () => { cancelled = true; };
+  }, [selectedReportId, clientId]);
 
   useEffect(() => {
     if (!openWorkoutSessionId) return;
@@ -21982,7 +22031,7 @@ function CoachMonitorPanel({
         </div>
 
         <div className="space-y-3">
-          {workoutReports.slice(0, 12).map((report) => (
+          {workoutReports.slice(0, reportLimit).map((report) => (
             <button
               key={report.session.id}
               type="button"
@@ -22033,6 +22082,7 @@ function CoachMonitorPanel({
             </button>
           ))}
 
+          {workoutReports.length > reportLimit && <Button type="button" onClick={() => setReportLimit((n) => n + 12)} className="w-full border border-slate-200 bg-white text-slate-700">Mostra altre sedute</Button>}
           {workoutReports.length === 0 && (
             <Empty title="Nessun allenamento" text="Quando il cliente salva le serie, il resoconto apparirà qui." />
           )}
@@ -22210,6 +22260,8 @@ function CoachMonitorPanel({
             )}
 
             <div className="mt-5 space-y-4">
+              {detailState === "loading" && <p role="status" className="text-sm font-bold text-slate-500">Caricamento delle serie complete…</p>}
+              {detailState === "error" && <p role="alert" className="text-sm font-bold text-amber-700">Dettaglio non completo. Chiudi e riapri la seduta per riprovare.</p>}
               {selectedWorkoutReport.exercises.map((exercise) => (
                 <div key={exercise.key} className="rounded-3xl border border-slate-200 bg-white p-4">
                   <div className="flex items-center justify-between gap-3">
@@ -22218,7 +22270,7 @@ function CoachMonitorPanel({
                   </div>
 
                   <div className="mt-3 overflow-x-auto">
-                    <div className="min-w-[580px] space-y-2">
+                    <div className="min-w-[310px] space-y-2">
                       <div className="grid grid-cols-6 gap-2 px-3 text-[10px] font-black uppercase tracking-wider text-slate-400">
                         <span>Serie</span><span>Kg</span><span>Reps</span><span>RPE</span><span>RIR</span><span>Volume</span>
                       </div>
@@ -24698,8 +24750,9 @@ function getExerciseHistory(exercise) {
 />
       <main className="mx-auto w-full max-w-[480px] flex-1 space-y-4 overflow-x-hidden p-4 pb-[calc(7.25rem+env(safe-area-inset-bottom))] md:p-5">
         {(activeTab === "home" || activeTab === "training") && (plans.length > 0 || localOnly || workoutRecords.length > 0 || workoutOpenError) && (
-          <div className="space-y-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
-            <p role="status" className="font-bold">
+          <div className="space-y-2 rounded-3xl border border-slate-200 bg-white p-3 text-sm text-slate-700 shadow-sm">
+            <p role="status" className="flex items-center gap-2 px-1 text-xs font-bold">
+              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-xl ${offlineReady ? "bg-teal-50 text-teal-700" : "bg-slate-100 text-slate-500"}`}>{offlineReady ? <Check size={16} /> : <RefreshCw size={15} />}</span>
               {offlineReady ? "Scheda pronta offline" : offlineStorageError ? "Salvataggio sul dispositivo non riuscito"
                 : preparingOffline ? "Preparazione offline in corso…" : offlinePreparationIssue ? "Scheda non pronta offline"
                 : "Scheda da scaricare per l’uso offline"}
@@ -24723,19 +24776,22 @@ function getExerciseHistory(exercise) {
               const confirmed = !pending && Boolean(record.receipt?.session?.completed_at);
               const syncError = syncErrors[record.sessionId];
               return (
-                <div key={record.key} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
-                  <div aria-live="polite">
-                    <p className="font-bold">{record.day.title || "Seduta"}</p>
-                    <p>{confirmed ? "Sincronizzato · Nello storico" : record.summary ? "Seduta salvata sul telefono" : "Bozza salvata sul telefono"}</p>
-                    {pending && <p>{workoutUploadLabel(record, activeUpload, online)}</p>}
-                    {pending && syncError === "migration" && <p>Salvataggio online momentaneamente non disponibile.</p>}
+                <div key={record.key} className="rounded-2xl border border-slate-100 bg-slate-50 p-3">
+                  <div className="flex min-w-0 items-start gap-2.5" aria-live="polite">
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${confirmed ? "bg-teal-100 text-teal-700" : "bg-[#07111f] text-white"}`}>{confirmed ? <Check size={17} /> : record.summary ? <ClipboardCheck size={17} /> : <Dumbbell size={17} />}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-xs font-black leading-snug text-slate-900">{record.day.title || "Seduta"}</p>
+                      <p className="mt-1 text-[11px] font-semibold text-slate-500">{confirmed ? "Sincronizzata" : record.summary ? "Salvata sul dispositivo" : "Seduta in sospeso · Salvata"}</p>
+                      {pending && <p className="mt-0.5 text-[11px] font-semibold text-amber-800">{workoutUploadLabel(record, activeUpload, online)}</p>}
+                      {pending && syncError === "migration" && <p className="text-xs text-amber-800">Salvataggio online momentaneamente non disponibile.</p>}
+                    </div>
                   </div>
-                  <button type="button" className="font-bold underline" onClick={async () => {
+                  <button type="button" className="mt-2 flex min-h-10 w-full items-center justify-between rounded-xl bg-white px-3 py-2 text-xs font-black text-[#07111f] ring-1 ring-slate-200 active:bg-teal-50" onClick={async () => {
                     try {
                       const latest = await readWorkout(record.key);
                       if (latest) showWorkout(await resumeWorkout(latest));
                     } catch { setWorkoutOpenError("Impossibile leggere la seduta sul dispositivo. Riprova."); }
-                  }}>{record.summary || confirmed ? "Apri riepilogo" : "Riprendi seduta"}</button>
+                  }}>{record.summary || confirmed ? "Apri riepilogo" : "Riprendi seduta"}<ChevronRight size={16} className="text-teal-700" /></button>
                   {pending && online && syncError === "login" && !localOnly && <button type="button" className="font-bold underline" onClick={onReauthenticate}>Accedi per sincronizzare</button>}
                 </div>
               );
