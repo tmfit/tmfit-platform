@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifySignatureAppRouter } from "@upstash/qstash/nextjs";
 import webpush from "web-push";
+import { linkedMatteoCoach } from "../../../../lib/matteo-coach-access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,20 +44,34 @@ async function deliver() {
       if (owner?.professional_id === job.professional_id && profile?.role === "professional" &&
           (workout?.status === "completed" || workout?.completed_at)) {
         const { data: subscriptions, error: subError } = await db.from("push_subscriptions")
-          .select("id,subscription").eq("user_id",job.professional_id).eq("enabled",true).is("client_id",null);
+          .select("id,user_id,subscription").eq("user_id",job.professional_id).eq("enabled",true).is("client_id",null);
         if (subError) throw subError;
+        const recipients = [...(subscriptions || [])];
+        const { data: mobileLinks, error: linksError } = await db.from("coach_mobile_links")
+          .select("user_id").eq("professional_id",job.professional_id).eq("enabled",true);
+        if (linksError) throw linksError;
+        for (const mobileLink of mobileLinks || []) {
+          const linked = await linkedMatteoCoach(db, mobileLink.user_id);
+          if (linked && linked.professionalId === job.professional_id) {
+            const { data: mobileSubs, error: mobileError } = await db.from("push_subscriptions")
+              .select("id,user_id,subscription").eq("user_id",linked.userId)
+              .eq("client_id",linked.clientId).eq("enabled",true);
+            if (mobileError) throw mobileError;
+            recipients.push(...(mobileSubs || []));
+          }
+        }
         const payload = JSON.stringify({ type: "coach_workout", title: "TMFIT · Nuovo allenamento",
           body: "È disponibile un nuovo riepilogo. Apri TMFIT per visualizzarlo.",
           url: "/?coach_session=" + encodeURIComponent(job.session_id),
           tag: "tmfit-coach-" + job.session_id });
-        await Promise.all((subscriptions || []).map(async (sub) => {
+        await Promise.all(recipients.map(async (sub) => {
           if (delivered.has(String(sub.id))) return;
           try {
             await webpush.sendNotification(sub.subscription, payload, { TTL: 86400, urgency: "normal", timeout: 5000 });
             delivered.add(String(sub.id));
           } catch (e) {
             if ([404,410].includes(Number(e.statusCode))) {
-              await db.from("push_subscriptions").update({ enabled:false }).eq("id",sub.id).eq("user_id",job.professional_id);
+              await db.from("push_subscriptions").update({ enabled:false }).eq("id",sub.id).eq("user_id",sub.user_id);
               delivered.add(String(sub.id));
             } else retry = true;
           }
