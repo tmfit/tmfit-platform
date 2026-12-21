@@ -10525,6 +10525,19 @@ export default function Home() {
 
   async function handleLogout() {
     const id = authUser.current || offlineAccount?.userId;
+    if (profileRef.current?.role === "professional" && id && navigator.onLine !== false) {
+      try {
+        const subscription = await currentTmfitPushSubscription();
+        if (subscription) {
+          const { data: own } = await supabase.from("push_subscriptions").select("id")
+            .eq("user_id", id).eq("endpoint", subscription.endpoint).maybeSingle();
+          if (own) {
+            await supabase.from("push_subscriptions").update({ enabled: false }).eq("id", own.id).eq("user_id", id);
+            await subscription.unsubscribe();
+          }
+        }
+      } catch { /* Logout must remain available if push is unavailable. */ }
+    }
     logoutUser.current = id;
     if (id) safeWriteLocalJson(offlineLogoutKey, id);
     authUser.current = null;
