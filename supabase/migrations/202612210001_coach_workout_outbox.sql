@@ -1,4 +1,16 @@
--- TMFIT coach notifications; apply after preview testing. No historical backfill.
+-- TMFIT coach notifications. No historical backfill.
+-- Only devices explicitly registered for coach notifications may receive them.
+create table if not exists public.coach_push_devices (
+  subscription_id bigint primary key references public.push_subscriptions(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  enabled boolean not null default true,
+  activated_at timestamptz not null default now()
+);
+alter table public.coach_push_devices enable row level security;
+revoke all on public.coach_push_devices from public, anon, authenticated;
+grant select,insert,update,delete on public.coach_push_devices to service_role;
+create index if not exists coach_push_devices_user_idx on public.coach_push_devices(user_id) where enabled;
+
 create table if not exists public.coach_workout_outbox (
   session_id uuid primary key references public.workout_sessions(id) on delete cascade,
   professional_id uuid not null,
@@ -28,6 +40,11 @@ begin
   insert into public.coach_workout_outbox(session_id, professional_id)
     select new.id, c.professional_id from public.clients c
     where c.id = new.client_id and c.professional_id is not null
+      and exists (
+        select 1 from public.coach_mobile_links l
+        join public.coach_push_devices d on d.user_id=l.user_id and d.enabled
+        where l.professional_id=c.professional_id and l.enabled
+      )
     on conflict(session_id) do nothing;
   return new;
 exception when others then
