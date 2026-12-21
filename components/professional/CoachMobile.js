@@ -27,7 +27,6 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
   const [sessions, setSessions] = useState([]);
   const [reads, setReads] = useState([]);
   const [filter, setFilter] = useState("all");
-  const [clientFilter, setClientFilter] = useState("");
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(20);
   const [loading, setLoading] = useState(true);
@@ -36,6 +35,7 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
   const [logs, setLogs] = useState([]);
   const [detail, setDetail] = useState("idle");
   const [push, setPush] = useState("");
+  const [pushBusy, setPushBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -47,14 +47,18 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
 
   useEffect(() => {
     let cancelled = false;
+    let inFlight = false;
+    let refreshTimer;
     async function load() {
+      if (inFlight || cancelled) return;
+      inFlight = true;
       try {
         const owners = await paged(() => database.from("clients").select("id,first_name,last_name,professional_id")
           .eq("professional_id", userId).order("id"));
         const results = [];
         for (let i = 0; i < owners.length; i += 50) {
           const ids = owners.slice(i, i + 50).map((client) => client.id);
-          results.push(...await paged(() => database.from("workout_sessions").select("*")
+          results.push(...await paged(() => database.from("workout_sessions").select("*,workout_days(title)")
             .in("client_id", ids).or("status.eq.completed,completed_at.not.is.null")
             .order("created_at", { ascending: false }).order("id", { ascending: false })));
         }
@@ -65,6 +69,7 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
       } catch {
         if (!cancelled) setError("Non riesco ad aggiornare le attività. Riprova.");
       } finally {
+        inFlight = false;
         if (!cancelled) setLoading(false);
       }
     }
@@ -73,20 +78,23 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
     const onVisible = () => { if (document.visibilityState === "visible") void load(); };
     document.addEventListener("visibilitychange", onVisible);
     const channel = database.channel("tmfit-mobile-coach-" + userId)
-      .on("postgres_changes", { event: "*", schema: "public", table: "workout_sessions" }, () => {
-        if (document.visibilityState === "visible") void load();
+      .on("postgres_changes", { event: "*", schema: "public", table: "workout_sessions" }, (event) => {
+        if (document.visibilityState === "visible" && done(event.new || {})) {
+          clearTimeout(refreshTimer);
+          refreshTimer = setTimeout(load, 750);
+        }
       }).subscribe();
-    return () => { cancelled = true; clearInterval(interval); document.removeEventListener("visibilitychange", onVisible); database.removeChannel(channel); };
+    return () => { cancelled = true; clearInterval(interval); clearTimeout(refreshTimer); document.removeEventListener("visibilitychange", onVisible); database.removeChannel(channel); };
   }, [database, userId, refresh]);
 
   const byClient = useMemo(() => new Map(clients.map((client) => [String(client.id), client])), [clients]);
   const unread = sessions.filter((item) => !reads.includes("session:" + item.id)).length;
   const visible = sessions.filter((item) =>
-    (!clientFilter || String(item.client_id) === clientFilter) &&
     (!search || name(byClient.get(String(item.client_id))).toLowerCase().includes(search.toLowerCase())) &&
     (filter !== "notes" || notes(item)) &&
     (filter !== "unread" || !reads.includes("session:" + item.id)));
   const selectedId = selected?.id;
+  const selectedOwner = selected && byClient.has(String(selected.client_id)) ? selected.client_id : null;
   useEffect(() => {
     if (loading || !sessions.length) return;
     const url = new URL(window.location.href);
@@ -101,18 +109,18 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
   }, [loading, sessions]);
 
   useEffect(() => {
-    if (!selectedId || !selected || !byClient.has(String(selected.client_id))) return;
+    if (!selectedId || !selectedOwner) return;
     let cancelled = false;
     setLogs([]);
     setDetail("loading");
-    const id = selected.client_id;
+    const id = selectedOwner;
     paged(() => database.from("workout_set_logs")
       .select("*,workout_exercises(exercise_name),workout_sessions!inner(client_id)")
       .eq("session_id", selectedId).eq("workout_sessions.client_id", id).order("id"))
       .then((rows) => { if (!cancelled) { setLogs(rows); setDetail("ready"); } })
       .catch(() => { if (!cancelled) setDetail("error"); });
     return () => { cancelled = true; };
-  }, [selectedId, database, byClient]);
+  }, [selectedId, database, selectedOwner]);
 
   function markRead(item) {
     setReads((old) => {
@@ -123,6 +131,8 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
   }
 
   async function enable() {
+    if (pushBusy) return;
+    setPushBusy(true);
     setPush("Attivazione…");
     try {
       const result = await onPushActivation();
@@ -130,6 +140,7 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
         result.status === "install_required" ? "Su iPhone: Condividi → Aggiungi alla schermata Home, poi apri TMFIT da lì." :
         result.status === "denied" ? "Consenti le notifiche nelle impostazioni." : "Attivazione non riuscita. Riprova.");
     } catch { setPush("Attivazione non riuscita. Riprova."); }
+    finally { setPushBusy(false); }
   }
 
   const exercises = new Map();
@@ -151,7 +162,7 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
       <section className="rounded-3xl bg-[#07111f] p-4 text-white">
         <p className="text-xs font-black uppercase tracking-wider text-teal-300">Allenamenti ricevuti</p>
         <div className="mt-2 flex items-center justify-between"><div><p className="text-3xl font-black">{unread}</p><p className="text-sm text-slate-300">Da leggere</p></div>
-          <button type="button" onClick={enable} className="flex items-center gap-2 rounded-xl bg-teal-300 px-3 py-3 text-xs font-black text-[#07111f]"><Bell size={17}/> Attiva notifiche</button></div>
+          <button type="button" onClick={enable} disabled={pushBusy} className="flex items-center gap-2 rounded-xl bg-teal-300 px-3 py-3 text-xs font-black text-[#07111f]"><Bell size={17}/> Attiva notifiche</button></div>
         {push && <p role="status" className="mt-2 text-xs text-slate-200">{push}</p>}
       </section>
       <section className={styles + " p-3"}><div className="flex items-center gap-2">
@@ -165,6 +176,7 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
       {visible.slice(0,limit).map((item) => <button type="button" key={item.id} onClick={() => setSelected(item)} className={styles + " flex w-full items-start gap-3 p-3 text-left active:bg-slate-50"}>
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-teal-100 text-teal-800"><Dumbbell size={19}/></span>
         <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><p className="truncate font-black">{name(byClient.get(String(item.client_id)))}</p>{!reads.includes("session:"+item.id) && <span aria-label="Non letto" className="h-2 w-2 shrink-0 rounded-full bg-teal-500"/>}</div>
+          {item.workout_days?.title && <p className="mt-1 text-xs font-bold text-slate-700">{item.workout_days.title}</p>}
           <p className="mt-1 text-xs font-semibold text-slate-500">{date(time(item))}{item.duration_seconds ? " · " + Math.round(item.duration_seconds/60) + " min" : ""}</p>
           {notes(item) && <p className="mt-1 line-clamp-2 text-xs font-semibold text-teal-800">{notes(item)}</p>}</div><ChevronRight size={19} className="mt-2 shrink-0 text-slate-400"/>
       </button>)}
@@ -173,7 +185,7 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
     </main>
     {selected && <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-2" role="dialog" aria-modal="true" aria-label="Riepilogo allenamento">
       <div className="max-h-[90dvh] w-full max-w-[480px] overflow-y-auto rounded-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-        <div className="flex items-start justify-between"><div><p className="text-xs font-black uppercase tracking-wider text-teal-700">Riepilogo allenamento</p><h2 className="mt-1 text-xl font-black">{name(byClient.get(String(selected.client_id)))}</h2><p className="text-xs text-slate-500">{date(time(selected))}</p></div><button type="button" aria-label="Chiudi riepilogo" onClick={()=>setSelected(null)} className="rounded-xl bg-slate-100 p-3"><X size={18}/></button></div>
+        <div className="flex items-start justify-between"><div><p className="text-xs font-black uppercase tracking-wider text-teal-700">Riepilogo allenamento</p><h2 className="mt-1 text-xl font-black">{name(byClient.get(String(selected.client_id)))}</h2><p className="text-xs text-slate-500">{date(time(selected))}</p>{selected.workout_days?.title && <p className="mt-1 text-sm font-bold">{selected.workout_days.title}</p>}</div><button type="button" aria-label="Chiudi riepilogo" onClick={()=>setSelected(null)} className="rounded-xl bg-slate-100 p-3"><X size={18}/></button></div>
         <div className="my-4 grid grid-cols-3 gap-2">{[["Durata", selected.duration_seconds ? Math.round(selected.duration_seconds/60)+" min" : selected.duration_minutes ? selected.duration_minutes+" min":"—"],["Serie",selected.completed_sets ?? (detail==="ready"?logs.filter(l=>l.completed!==false).length:"—")],["Sforzo", selected.session_rpe || selected.perceived_effort || "—"]].map(([label,value])=><div key={label} className="rounded-2xl bg-slate-50 p-3"><p className="text-[10px] font-bold text-slate-500">{label}</p><p className="mt-1 text-base font-black">{value}</p></div>)}</div>
         <div className="rounded-2xl bg-teal-50 p-3"><p className="text-xs font-black text-teal-800">Note fine allenamento</p><p className="mt-2 whitespace-pre-wrap break-words text-sm">{notes(selected)||"Nessuna nota."}</p>{(selected.session_feeling||selected.feeling)&&<p className="mt-2 text-xs font-semibold">Sensazioni: {selected.session_feeling||selected.feeling}</p>}</div>
         {detail==="loading"&&<p role="status" className="py-3 text-sm">Caricamento serie…</p>}
