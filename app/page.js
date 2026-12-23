@@ -8004,10 +8004,24 @@ function workoutExcelProgressionLoadText(value) {
   );
   if (explicitKg) return cleanWorkoutPdfLine(explicitKg[1]);
 
-  const percentage = text.match(/(?:@|CARICO\s*[:=]?\s*)?([+\-]?\d+(?:[.,]\d+)?\s*%)/i);
+  const percentage = text.match(/(?:@|CARICO\s*[:=]?\s*)?([+\-]?\d+(?:[.,]\d+)?\s*%(?:\s*1\s*RM\b)?)/i);
   if (percentage) return cleanWorkoutPdfLine(percentage[1]);
 
   return "";
+}
+
+// I carichi relativi (percentuali) non sono pesi effettivi in kg.
+function workoutTargetLoadLabel(loadText, loadKg) {
+  const text = String(loadText ?? "").trim();
+  if (text) return /^\d+(?:[.,]\d+)?$/.test(text) ? `${text} kg` : text;
+  const kg = String(loadKg ?? "").trim();
+  return kg ? `${kg} kg` : "";
+}
+
+function workoutTargetLoadKg(loadText, loadKg) {
+  const text = String(loadKg ?? "").trim() || String(loadText ?? "").trim();
+  const match = text.match(/^(\d+(?:[.,]\d+)?)\s*(?:kg)?$/i);
+  return match ? match[1] : "";
 }
 
 function workoutExcelProgressionNotes(value) {
@@ -8021,7 +8035,7 @@ function workoutExcelProgressionNotes(value) {
     )
     .replace(/\bRIR\s*\d+(?:\s*(?:-|–)\s*\d+)?/gi, "")
     .replace(/\bRPE\s*\d+(?:\s*(?:-|–)\s*\d+)?/gi, "")
-    .replace(/(?:@|CARICO\s*[:=]?\s*)?[+\-]?\d+(?:[.,]\d+)?\s*(?:KG|%)/gi, "")
+    .replace(/(?:@|CARICO\s*[:=]?\s*)?[+\-]?\d+(?:[.,]\d+)?\s*(?:KG|%(?:\s*1\s*RM\b)?)/gi, "")
     .replace(/[@·;|]+/g, " ");
 
   return cleanWorkoutPdfLine(text);
@@ -12035,6 +12049,14 @@ function updateProgressionField(
     next.days[dayIndex].exercises[exerciseIndex].progressions[
       progressionIndex
     ][field] = value;
+  });
+}
+
+function updateProgressionLoad(dayIndex, exerciseIndex, progressionIndex, value) {
+  updateBuilder((next) => {
+    const progression = next.days[dayIndex].exercises[exerciseIndex].progressions[progressionIndex];
+    progression.target_load_text = value;
+    progression.target_load_kg = "";
   });
 }
 
@@ -16612,7 +16634,7 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                                           Progressione settimanale
                                         </p>
                                         <p className="text-xs font-bold text-slate-500">
-                                          Una prescrizione per settimana (es. 3x10)
+                                          Serie/reps e carico target (es. 75% 1RM)
                                         </p>
                                       </div>
                                       <div className="flex gap-2 overflow-x-auto pb-2">
@@ -16638,6 +16660,13 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                                               }
                                               placeholder="3x10"
                                               className="h-11 rounded-xl px-3 py-2 text-center text-sm"
+                                            />
+                                            <Input
+                                              aria-label={`Carico target W${progression.week_number || progressionIndex + 1}`}
+                                              value={progression.target_load_text || workoutTargetLoadLabel("", progression.target_load_kg)}
+                                              onChange={(event) => updateProgressionLoad(dayIndex, exerciseIndex, progressionIndex, event.target.value)}
+                                              placeholder="Carico % o kg"
+                                              className="mt-1 h-9 rounded-xl px-2 py-1 text-center text-xs"
                                             />
                                           </Label>
                                         ))}
@@ -20791,9 +20820,8 @@ function WorkoutPlayerModal({ record, syncedRecord, syncError, activeUpload, onC
     if (hasValue(set?.target_reps || exercise?.reps)) {
       parts.push(`${set?.target_reps || exercise?.reps} reps`);
     }
-    if (hasValue(set?.target_load_kg || set?.target_load_text || exercise?.target_load)) {
-      parts.push(`${set?.target_load_kg || set?.target_load_text || exercise?.target_load} kg`);
-    }
+    const loadLabel = workoutTargetLoadLabel(set?.target_load_text, set?.target_load_kg || exercise?.target_load);
+    if (loadLabel) parts.push(loadLabel);
     if (hasValue(set?.recovery_seconds || exercise?.recovery_seconds)) {
       parts.push(`${set?.recovery_seconds || exercise?.recovery_seconds}" rec.`);
     }
@@ -20897,10 +20925,8 @@ function WorkoutPlayerModal({ record, syncedRecord, syncError, activeUpload, onC
   function applyTargetSet() {
     if (!currentSet || !draftKey) return;
 
-    handleDraftChange(
-      "load_kg",
-      currentSet.target_load_kg || currentSet.target_load_text || (draft.load_kg ?? "")
-    );
+    const targetKg = workoutTargetLoadKg(currentSet.target_load_text, currentSet.target_load_kg);
+    if (targetKg !== "") handleDraftChange("load_kg", targetKg);
     handleDraftChange("reps_done", currentSet.target_reps || (draft.reps_done ?? ""));
     if (showRpe) handleDraftChange("rpe", currentSet.target_rpe || draft.rpe || "");
     if (showRir) handleDraftChange("rir", currentSet.target_rir || draft.rir || "");
@@ -21283,6 +21309,11 @@ function WorkoutPlayerModal({ record, syncedRecord, syncError, activeUpload, onC
                     <h4 className="mt-1 text-xl font-black text-slate-950">
                       Serie {setIndex + 1} di {plannedSets.length}
                     </h4>
+                    {workoutTargetLoadLabel(currentSet?.target_load_text, currentSet?.target_load_kg) && (
+                      <p className="mt-1 text-sm font-bold text-teal-700">
+                        Carico target: {workoutTargetLoadLabel(currentSet?.target_load_text, currentSet?.target_load_kg)}
+                      </p>
+                    )}
                   </div>
                   <Pill
                     className={
