@@ -31,7 +31,7 @@ async function fetchLinked(database, sessionId) {
   if(!res.ok) throw new Error("Accesso o aggiornamento non disponibile");
   return res.json();
 }
-export default function CoachMobile({ database, session, userProfile, onLogout, onFull, onPushActivation, linked=false, onBack }) {
+export default function CoachMobile({ database, session, userProfile, onLogout, onFull, onPushActivation, linked=false, desktop=false, onBack }) {
   const userId = session.user.id;
   const readKey = "tmfit_prof_read_activity_" + userId;
   const [clients, setClients] = useState([]);
@@ -109,7 +109,7 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
 
   const byClient = useMemo(() => new Map(clients.map((client) => [String(client.id), client])), [clients]);
   const readSet = useMemo(() => new Set(reads), [reads]);
-  const isRead = (item) => readSet.has("session:" + item.id) || (linked && Date.parse(item.updated_at || item.completed_at || item.created_at) <= LINKED_READ_CUTOFF);
+  const isRead = (item) => readSet.has("session:" + item.id) || ((linked || desktop) && Date.parse(item.updated_at || item.completed_at || item.created_at) <= LINKED_READ_CUTOFF);
   const unread = sessions.filter((item) => !isRead(item)).length;
   const visible = sessions.filter((item) =>
     (!search || name(byClient.get(String(item.client_id))).toLowerCase().includes(search.toLowerCase())) &&
@@ -254,10 +254,10 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
 
   if (selected) return <div role="dialog" aria-modal="true" aria-label="Riepilogo allenamento" className="fixed inset-0 z-[100] flex flex-col overflow-hidden overscroll-none bg-[#f5f7fb] text-slate-950">
     <header className="shrink-0 bg-[#07111f] px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] text-white">
-      <div className="mx-auto flex max-w-[480px] items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-black uppercase tracking-wider text-teal-300">Riepilogo allenamento</p><h2 className="mt-1 text-xl font-black">{name(byClient.get(String(selected.client_id)))}</h2><p className="text-xs text-slate-300">{date(time(selected))}</p>{selected.workout_days?.title && <p className="mt-1 text-sm font-bold">{selected.workout_days.title}</p>}</div><button type="button" aria-label="Chiudi riepilogo" onClick={()=>setSelected(null)} className="shrink-0 rounded-xl bg-white/10 p-3"><X size={20}/></button></div>
+      <div className="mx-auto flex max-w-[480px] md:max-w-[1040px] items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-black uppercase tracking-wider text-teal-300">Riepilogo allenamento</p><h2 className="mt-1 text-xl font-black">{name(byClient.get(String(selected.client_id)))}</h2><p className="text-xs text-slate-300">{date(time(selected))}</p>{selected.workout_days?.title && <p className="mt-1 text-sm font-bold">{selected.workout_days.title}</p>}</div><button type="button" aria-label="Chiudi riepilogo" onClick={()=>setSelected(null)} className="shrink-0 rounded-xl bg-white/10 p-3"><X size={20}/></button></div>
     </header>
     <main className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain" style={{WebkitOverflowScrolling:"touch",touchAction:"pan-y"}}>
-      <div className="mx-auto max-w-[480px] space-y-3 px-4 py-4">
+      <div className="mx-auto max-w-[480px] md:max-w-[1040px] space-y-3 px-4 py-4">
         <div className="grid grid-cols-3 gap-2">{[["Durata", selected.duration_seconds ? Math.round(selected.duration_seconds/60)+" min" : selected.duration_minutes ? selected.duration_minutes+" min":"—"],["Serie",selected.completed_sets ?? (detail==="ready"?loggedSets:"—")],["Sforzo", selected.session_rpe || selected.perceived_effort || "—"]].map(([label,value])=><div key={label} className={styles+" p-3"}><p className="text-[10px] font-bold text-slate-500">{label}</p><p className="mt-1 text-base font-black">{value}</p></div>)}</div>
         <div className="rounded-2xl bg-teal-50 p-3"><p className="text-xs font-black text-teal-800">Note fine allenamento</p><p className="mt-2 whitespace-pre-wrap break-words text-sm">{notes(selected)||"Nessuna nota."}</p>{(selected.session_feeling||selected.feeling)&&<p className="mt-2 text-xs font-semibold">Sensazioni: {selected.session_feeling||selected.feeling}</p>}</div>
         {detail==="loading"&&<p role="status" className="py-3 text-sm">Caricamento serie…</p>}
@@ -268,22 +268,22 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
         {unlinked.length>0&&<div className={styles+" p-3"}><p className="text-sm font-black">Serie senza esercizio associato ({unlinked.length})</p><p className="mt-1 text-xs text-slate-500">Il nome non è più disponibile nello storico. Le serie registrate sono riportate integralmente.</p>{unlinked.sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||""))||String(a.id).localeCompare(String(b.id))).map((row,i)=>seriesRow(row,i,true))}</div>}
       </div>
     </main>
-    <footer className="shrink-0 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"><button type="button" onClick={()=>{markRead(selected);setSelected(null);}} className="mx-auto flex w-full max-w-[480px] items-center justify-center gap-2 rounded-xl bg-[#07111f] p-3 font-black text-white"><ClipboardCheck size={18}/> {isRead(selected)?"Letto · Chiudi":"Segna come letto"}</button></footer>
+    <footer className="shrink-0 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"><button type="button" onClick={()=>{markRead(selected);setSelected(null);}} className="mx-auto flex w-full max-w-[480px] md:max-w-[1040px] items-center justify-center gap-2 rounded-xl bg-[#07111f] p-3 font-black text-white"><ClipboardCheck size={18}/> {isRead(selected)?"Letto · Chiudi":"Segna come letto"}</button></footer>
   </div>;
 
   return <div className="min-h-screen bg-[#f5f7fb] text-slate-950">
     <header className="sticky top-0 z-30 bg-[#07111f] p-4 text-white shadow-xl">
-      <div className="mx-auto flex max-w-[480px] items-center justify-between gap-3">
+      <div className="mx-auto flex max-w-[480px] md:max-w-[1040px] items-center justify-between gap-3">
         <div><p className="text-[11px] font-black uppercase tracking-[.25em] text-teal-300">TMFIT · Professionista</p>
-          <h1 className="mt-1 text-2xl font-black">{linked ? "Report utenti" : "Centro attività"}</h1></div>
-        <button type="button" aria-label={linked ? "Torna alla tua scheda" : "Esci"} onClick={linked ? onBack : onLogout} className="grid h-11 w-11 place-items-center rounded-2xl border border-white/10 bg-white/10">{linked ? <ArrowLeft size={20}/> : <LogOut size={20}/>}</button>
+          <h1 className="mt-1 text-2xl font-black">{linked || desktop ? "Report utenti" : "Centro attività"}</h1></div>
+        <button type="button" aria-label={desktop ? "Torna al centro operativo" : linked ? "Torna alla tua scheda" : "Esci"} onClick={linked || desktop ? onBack : onLogout} className="grid h-11 w-11 place-items-center rounded-2xl border border-white/10 bg-white/10">{linked || desktop ? <ArrowLeft size={20}/> : <LogOut size={20}/>}</button>
       </div>
     </header>
-    <main className="mx-auto max-w-[480px] space-y-3 px-4 py-4 pb-24">
+    <main className="mx-auto max-w-[480px] md:max-w-[1040px] space-y-3 px-4 py-4 pb-24">
       <section className="rounded-3xl bg-[#07111f] p-4 text-white">
         <p className="text-xs font-black uppercase tracking-wider text-teal-300">Allenamenti ricevuti</p>
         <div className="mt-2 flex items-center justify-between"><div><p className="text-3xl font-black">{unread}</p><p className="text-sm text-slate-300">Da leggere</p></div>
-          <button type="button" onClick={enable} disabled={pushBusy} className="flex items-center gap-2 rounded-xl bg-teal-300 px-3 py-3 text-xs font-black text-[#07111f]"><Bell size={17}/> {linked && deviceEnabled ? "Disattiva notifiche" : "Attiva notifiche"}</button></div>
+          {!desktop&&<button type="button" onClick={enable} disabled={pushBusy} className="flex items-center gap-2 rounded-xl bg-teal-300 px-3 py-3 text-xs font-black text-[#07111f]"><Bell size={17}/> {linked && deviceEnabled ? "Disattiva notifiche" : "Attiva notifiche"}</button>}</div>
         {unread>0&&<button type="button" onClick={()=>markRead(...sessions)} className="mt-3 flex items-center gap-2 text-xs font-bold text-teal-300"><ClipboardCheck size={16}/> Segna tutti come letti</button>}
         {push && <p role="status" className="mt-2 text-xs text-slate-200">{push}</p>}
       </section>
@@ -303,7 +303,7 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
           {notes(item) && <p className="mt-1 line-clamp-2 text-xs font-semibold text-teal-800">{notes(item)}</p>}</div><ChevronRight size={19} className="mt-2 shrink-0 text-slate-400"/>
       </button>)}</section>)}
       {visible.length > limit && <button type="button" onClick={()=>setLimit((n)=>n+20)} className={styles+" w-full p-3 text-sm font-bold"}>Mostra altre attività</button>}
-      {!linked && <button type="button" onClick={onFull} className={styles+" flex w-full items-center justify-center gap-2 p-3 text-sm font-bold"}><Activity size={17}/> Apri area admin completa</button>}
+      {!linked && !desktop && <button type="button" onClick={onFull} className={styles+" flex w-full items-center justify-center gap-2 p-3 text-sm font-bold"}><Activity size={17}/> Apri area admin completa</button>}
     </main>
   </div>;
 }
