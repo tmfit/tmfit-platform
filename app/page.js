@@ -25152,7 +25152,7 @@ function getExerciseHistory(exercise) {
           </div>
         )}
 
-        {activeTab === "update" && previewAllowed && <ClientPreview mode="progress" token={previewToken} checkinOpen={progressCheckinOpen} onCheckin={()=>setProgressCheckinOpen(value=>!value)}/>}
+        {activeTab === "update" && previewAllowed && <ClientPreview mode="progress" token={previewToken} demoAllowed={canOpenMatteoCoach && coachMobileViewport} checkinOpen={progressCheckinOpen} onCheckin={()=>setProgressCheckinOpen(value=>!value)}/>}
         {activeTab === "agenda_preview" && previewAllowed && <ClientPreview mode="agenda" token={previewToken}/>}
         {activeTab === "library_preview" && previewAllowed && <ClientPreview mode="library"/>}
         {activeTab === "update" && (!previewAllowed || progressCheckinOpen) && (
