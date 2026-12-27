@@ -23507,7 +23507,6 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
   const [coachView, setCoachView] = useState(false);
   const [coachMobileViewport, setCoachMobileViewport] = useState(false);
   const [coachLinked, setCoachLinked] = useState(false);
-  const [progressCheckinOpen,setProgressCheckinOpen]=useState(false);
   const [compactOfflineEnabled, setCompactOfflineEnabled] = useState(false);
   const [coachNotice, setCoachNotice] = useState(null);
   const coachSeen = useRef(null);
@@ -23683,7 +23682,7 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
     if (dietView === "history") setDietView("integration");
   }, [dietView]);
 
-  useEffect(()=>{if(!previewAllowed&&(selectedTab==="agenda_preview"||selectedTab==="library_preview"))setActiveTab("home");},[previewAllowed,selectedTab]);
+  useEffect(()=>{if(!previewAllowed&&(selectedTab==="agenda_preview"||selectedTab==="library_preview"||selectedTab==="checkin_preview"))setActiveTab("home");},[previewAllowed,selectedTab]);
 
   const clientTabs = [
     { id: "home", label: "Home", icon: <HomeIcon size={19} /> },
@@ -23698,7 +23697,7 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
     ...(canOpenMatteoCoach && coachMobileViewport ? [{
       id: "coach_reports", label: "REPORT UTENTI", icon: <ClipboardCheck size={18} />
     }] : []),
-    ...(previewAllowed ? [{id:"agenda_preview",label:"Agenda",icon:<CalendarDays size={18}/>},{id:"library_preview",label:"Biblioteca TMFIT",icon:<BookOpen size={18}/>}]:[]),
+    ...(previewAllowed ? [{id:"agenda_preview",label:"Agenda",icon:<CalendarDays size={18}/>},{id:"library_preview",label:"Biblioteca TMFIT",icon:<BookOpen size={18}/>},{id:"checkin_preview",label:"Check-in",icon:<ClipboardCheck size={18}/>}]:[]),
     { id: "posts", label: "Bacheca", icon: <Megaphone size={18} /> },
     { id: "support", label: "Assistenza", icon: <LifeBuoy size={18} /> }
   ];
@@ -24988,7 +24987,7 @@ function getExerciseHistory(exercise) {
               detail: latestCheckin
                 ? `Ultimo: ${formatClientDate(latestCheckin.checkin_date || latestCheckin.created_at)}`
                 : "Nessun check-in inviato",
-              onClick: () => {if(previewAllowed)setProgressCheckinOpen(true);setActiveTab("update");}
+              onClick: () => setActiveTab(previewAllowed?"checkin_preview":"update")
             }}
             dietStatus={{
               active: Boolean(latestDiet),
@@ -25152,10 +25151,10 @@ function getExerciseHistory(exercise) {
           </div>
         )}
 
-        {activeTab === "update" && previewAllowed && <ClientPreview mode="progress" token={previewToken} demoAllowed={canOpenMatteoCoach && coachMobileViewport} checkinOpen={progressCheckinOpen} onCheckin={()=>setProgressCheckinOpen(value=>!value)}/>}
+        {activeTab === "update" && previewAllowed && <ClientPreview mode="progress" token={previewToken} demoAllowed={canOpenMatteoCoach && coachMobileViewport}/>}
         {activeTab === "agenda_preview" && previewAllowed && <ClientPreview mode="agenda" token={previewToken}/>}
         {activeTab === "library_preview" && previewAllowed && <ClientPreview mode="library"/>}
-        {activeTab === "update" && (!previewAllowed || progressCheckinOpen) && (
+        {((activeTab === "update" && !previewAllowed) || (activeTab === "checkin_preview" && previewAllowed)) && (
           <div className="space-y-4">
             <ClientCheckinWizard
               form={checkinForm}
