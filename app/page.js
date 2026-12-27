@@ -23576,6 +23576,7 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
   const [workoutOpenError, setWorkoutOpenError] = useState("");
   const failedWorkoutOpen = useRef(null);
   const [offlineStorageError, setOfflineStorageError] = useState(false);
+  const [offlineExpanded, setOfflineExpanded] = useState(false);
   const [shellReady, setShellReady] = useState(false);
   const [preparingOffline, setPreparingOffline] = useState(false);
   const [offlinePreparationIssue, setOfflinePreparationIssue] = useState("");
@@ -23590,6 +23591,9 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .filter((record, index) => index === 0 || !record.receipt?.session?.completed_at || record.revision > record.syncedRevision),
   [workoutRecords]);
+  const primaryOfflineActivity = workoutActivity.find(record => !record.summary && !record.receipt?.session?.completed_at) || workoutActivity.find(record => record.revision > record.syncedRevision) || workoutActivity[0];
+  const compactOfflineActivity = workoutActivity.filter(record => record.key === primaryOfflineActivity?.key || (record.revision > record.syncedRevision && syncErrors[record.sessionId]));
+  const visibleOfflineActivity = offlineExpanded ? workoutActivity : compactOfflineActivity;
   const { workoutCalendarSessions, workoutCalendarLogs } = useMemo(() => {
     const sessions = new Map(remoteWorkoutSessions.map((item) => [item.id, item]));
     const logs = [];
@@ -24830,12 +24834,12 @@ function getExerciseHistory(exercise) {
           </div>
         )}
         {(activeTab === "home" || activeTab === "training") && (plans.length > 0 || localOnly || workoutRecords.length > 0 || workoutOpenError) && (
-          <div className="space-y-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
-            <p role="status" className="font-bold">
+          <div className="space-y-2 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-700">
+            <div className="flex items-center justify-between gap-2"><p role="status" className="flex min-w-0 items-center gap-2 text-sm font-bold">{offlineReady && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-teal-100 text-teal-800"><Check size={14}/></span>}
               {offlineReady ? "Scheda pronta offline" : offlineStorageError ? "Salvataggio sul dispositivo non riuscito"
                 : preparingOffline ? "Preparazione offline in corso…" : offlinePreparationIssue ? "Scheda non pronta offline"
                 : "Scheda da scaricare per l’uso offline"}
-            </p>
+            </p>{workoutActivity.length > compactOfflineActivity.length && <button type="button" aria-expanded={offlineExpanded} onClick={()=>setOfflineExpanded(value=>!value)} className="shrink-0 rounded-xl bg-slate-100 px-2.5 py-2 font-bold text-slate-700">{offlineExpanded ? "Riduci" : "+"+(workoutActivity.length-compactOfflineActivity.length)+" altre"}</button>}</div>
             {!offlineReady && !localOnly && offlinePreparationIssue && (
               <p>{offlinePreparationIssue === "browser" ? "Apri TMFIT direttamente in Safari o Chrome e riprova."
                 : offlinePreparationIssue === "storage" ? "Il browser non ha salvato i file per l’uso offline."
@@ -24850,24 +24854,23 @@ function getExerciseHistory(exercise) {
               {failedWorkoutOpen.current && <button type="button" className="font-bold underline" onClick={() => openWorkoutPlayer(...failedWorkoutOpen.current)}>Riprova</button>}
             </p>}
             {localOnly && online && <button type="button" className="font-bold underline" onClick={onReauthenticate}>Accedi per sincronizzare</button>}
-            {workoutActivity.map((record) => {
+            {visibleOfflineActivity.map((record) => {
               const pending = record.revision > record.syncedRevision;
               const confirmed = !pending && Boolean(record.receipt?.session?.completed_at);
               const syncError = syncErrors[record.sessionId];
               return (
-                <div key={record.key} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
-                  <div aria-live="polite">
-                    <p className="font-bold">{record.day.title || "Seduta"}</p>
-                    <p>{confirmed ? "Sincronizzato · Nello storico" : record.summary ? "Seduta salvata sul telefono" : "Bozza salvata sul telefono"}</p>
-                    {pending && <p>{workoutUploadLabel(record, activeUpload, online)}</p>}
+                <div key={record.key} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-slate-50 p-2">
+                  <div aria-live="polite" className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-xs font-bold">{record.day.title || "Seduta"}</p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">{confirmed ? "Nello storico" : record.summary ? "Seduta salvata" : "Bozza salvata"}{pending && " · "+workoutUploadLabel(record, activeUpload, online)}</p>
                     {pending && syncError === "migration" && <p>Salvataggio online momentaneamente non disponibile.</p>}
                   </div>
-                  <button type="button" className="font-bold underline" onClick={async () => {
+                  <button type="button" className="flex min-h-10 shrink-0 items-center gap-1 rounded-xl bg-white px-2.5 text-[11px] font-black text-slate-800 shadow-sm" onClick={async () => {
                     try {
                       const latest = await readWorkout(record.key);
                       if (latest) showWorkout(await resumeWorkout(latest));
                     } catch { setWorkoutOpenError("Impossibile leggere la seduta sul dispositivo. Riprova."); }
-                  }}>{record.summary || confirmed ? "Apri riepilogo" : "Riprendi seduta"}</button>
+                  }}>{record.summary || confirmed ? "Riepilogo" : "Riprendi"}<ChevronRight size={14}/></button>
                   {pending && online && syncError === "login" && !localOnly && <button type="button" className="font-bold underline" onClick={onReauthenticate}>Accedi per sincronizzare</button>}
                 </div>
               );
