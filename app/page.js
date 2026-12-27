@@ -24332,7 +24332,7 @@ function getExerciseHistory(exercise) {
   async function uploadProgressPhoto(event) {
     event.preventDefault();
 
-    if (uploadingPhoto) return;
+    if (previewAllowed || uploadingPhoto) return;
 
     if (!client || !session?.user?.id) {
       alert("Sessione cliente non valida. Esci e rientra prima di caricare la foto.");
@@ -25210,7 +25210,7 @@ function getExerciseHistory(exercise) {
           </div>
         )}
 
-        {activeTab === "update" && (
+        {activeTab === "update" && !previewAllowed && (
           <div className="space-y-5">
             <Card className="p-5">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
