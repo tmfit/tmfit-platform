@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { linkedMatteoCoach } from "../../../../lib/matteo-coach-access";
+import { authorizedMatteoCoachSession } from "../../../../lib/matteo-coach-access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,7 +27,15 @@ export async function GET(request) {
     const {data,error}=await auth.auth.getUser(token);
     if(error||!data?.user) return respond({error:"Accesso richiesto"},401);
     const db=createClient(url,service,config);
-    const link=await linkedMatteoCoach(db,data.user.id);
+    if(request.nextUrl.searchParams.get("admin_access")==="1"){
+      const {data:profile,error:profileError}=await db.from("profiles").select("role").eq("id",data.user.id).maybeSingle();
+      if(profileError)throw profileError;
+      if(profile?.role!=="professional")return respond({allowed:false},403);
+      const {data:links,error:linksError}=await db.from("coach_mobile_links").select("user_id").eq("professional_id",data.user.id).eq("enabled",true).limit(1);
+      if(linksError)throw linksError;
+      return respond({allowed:Boolean(links?.length)});
+    }
+    const link=await authorizedMatteoCoachSession(db,data.user.id,token);
     if(!link) return respond({error:"Accesso non autorizzato"},403);
     if(request.nextUrl.searchParams.get("access")==="1") return respond({allowed:true});
     const sessionId=request.nextUrl.searchParams.get("session");
@@ -41,7 +49,7 @@ export async function GET(request) {
        .eq("professional_id",link.professionalId).maybeSingle();
       if(ownerError)throw ownerError;
       if(!owner)return respond({error:"Seduta non disponibile"},404);
-      const logs=await paged(()=>db.from("workout_set_logs").select("id,workout_exercise_id,set_number,load_kg,reps_done,rpe,rir,completed,workout_exercises(exercise_name)")
+      const logs=await paged(()=>db.from("workout_set_logs").select("id,workout_exercise_id,planned_set_id,set_number,load_kg,reps_done,rpe,rir,completed,notes,created_at,workout_exercises(exercise_name,sort_order,workout_blocks(sort_order)),workout_exercise_sets(workout_exercise_id,workout_exercises(exercise_name,sort_order,workout_blocks(sort_order)))")
        .eq("session_id",sessionId).order("id"));
       return respond({logs});
     }
@@ -66,7 +74,7 @@ export async function GET(request) {
     for(let i=0;i<clients.length;i+=50){
       const ids=clients.slice(i,i+50).map(c=>c.id);
       sessions.push(...await paged(()=>db.from("workout_sessions")
-       .select("id,client_id,status,completed_at,created_at,session_date,duration_seconds,duration_minutes,completed_sets,planned_sets,session_rpe,perceived_effort,session_feeling,feeling,client_notes,notes,workout_days(title)")
+       .select("id,client_id,status,completed_at,created_at,updated_at,session_date,duration_seconds,duration_minutes,completed_sets,planned_sets,session_rpe,perceived_effort,session_feeling,feeling,client_notes,notes,workout_days(title)")
        .in("client_id",ids).or("status.eq.completed,completed_at.not.is.null").order("created_at",{ascending:false}).order("id",{ascending:false})));
     }
     return respond({clients,sessions});

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { linkedMatteoCoach } from "../../../../lib/matteo-coach-access";
+import { authorizedMatteoCoachSession } from "../../../../lib/matteo-coach-access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export async function POST(request) {
     const {data,error}=await auth.auth.getUser(authToken);
     if(error||!data?.user)return respond({error:"auth"},401);
     const db=createClient(url,service,config);
-    const link=await linkedMatteoCoach(db,data.user.id);
+    const link=await authorizedMatteoCoachSession(db,data.user.id,authToken);
     if(!link)return respond({error:"forbidden"},403);
     const input=await request.json().catch(()=>({}));
     if(typeof input.endpoint!=="string"||input.endpoint.length>4096||!["enable","disable","status"].includes(input.action))return respond({error:"invalid"},400);
@@ -48,6 +48,9 @@ export async function POST(request) {
       body:"{}",cache:"no-store"
     });
     if(!schedule.ok)return respond({error:"scheduler_unavailable"},503);
+    // A linked report account may have only one enabled notification device.
+    const {error:otherDeviceError}=await db.from("coach_push_devices").update({enabled:false}).eq("user_id",link.userId).neq("subscription_id",sub.id);
+    if(otherDeviceError)throw otherDeviceError;
     if(!registration?.enabled){
       const {error:saveError}=await db.from("coach_push_devices").upsert({subscription_id:sub.id,user_id:link.userId,enabled:true,activated_at:new Date().toISOString()},{onConflict:"subscription_id"});
       if(saveError)throw saveError;

@@ -46,7 +46,7 @@ async function deliver() {
           (workout?.status === "completed" || workout?.completed_at)) {
         const recipients = [];
         const { data: mobileLinks, error: linksError } = await db.from("coach_mobile_links")
-          .select("user_id").eq("professional_id",job.professional_id).eq("enabled",true);
+          .select("user_id").eq("professional_id",job.professional_id).eq("enabled",true).not("authorized_session_id","is",null);
         if (linksError) throw linksError;
         for (const mobileLink of mobileLinks || []) {
           const linked = await linkedMatteoCoach(db, mobileLink.user_id);
