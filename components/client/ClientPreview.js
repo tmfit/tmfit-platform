@@ -1,0 +1,70 @@
+"use client";
+import {useEffect,useMemo,useState} from "react";
+import {Activity,CalendarDays,BookOpen,ChevronDown,ChevronRight,ClipboardCheck,Dumbbell,RefreshCw,Search} from "lucide-react";
+const card="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm";
+const fmt=(n)=>Number(n).toLocaleString("it-IT",{maximumFractionDigits:2});
+const dateLabel=(value)=>new Date(value+"T12:00:00").toLocaleDateString("it-IT",{day:"2-digit",month:"short",year:"numeric"});
+const dateShort=(value)=>new Date(value+"T12:00:00").toLocaleDateString("it-IT",{day:"2-digit",month:"short"});
+const categories=["Prima visita","Controllo","Personal training"];
+const articles=[
+ {id:"diario",category:"Allenamento",title:"Il diario di allenamento",intro:"Come leggere i propri progressi.",body:"Registra carico e ripetizioni al termine di ogni serie. Confronta le sedute dello stesso esercizio e della stessa variante, tenendo conto anche delle ripetizioni e della tecnica. Un grafico dei carichi è utile per osservare la tendenza, non per giudicare da solo la qualità di ogni allenamento."},
+ {id:"programma",category:"Allenamento",title:"Seguire una programmazione",intro:"Perché il contesto della seduta conta.",body:"La scheda non è soltanto un elenco di esercizi: serie, ripetizioni, recuperi e modalità sono parte della programmazione. Se un esercizio non è disponibile o non riesci a eseguirlo, annotalo e chiedi al coach una variante."},
+ {id:"organizzazione",category:"Nutrizione",title:"Organizzare la settimana",intro:"Piccole abitudini pratiche.",body:"Consulta il tuo piano assegnato prima di organizzare la spesa. Prepara una lista, verifica quello che hai già in casa e pianifica i pasti compatibilmente con i tuoi impegni. Per eventuali variazioni del piano, confrontati con il professionista."}
+];
+function usePreview(token,mode){
+ const [result,setResult]=useState(null),[error,setError]=useState(false),[busy,setBusy]=useState(true),[refresh,setRefresh]=useState(0);
+ useEffect(()=>{if(!token||!mode)return;let cancelled=false,running=false;const load=async()=>{if(running||cancelled)return;running=true;try{const response=await fetch("/api/client-preview?mode="+mode,{headers:{Authorization:"Bearer "+token},cache:"no-store"});if(!response.ok)throw Error();const payload=await response.json();if(!cancelled){setResult(payload);setError(false);}}catch{if(!cancelled)setError(true);}finally{running=false;if(!cancelled)setBusy(false);}};setBusy(true);void load();const visible=()=>{if(!document.hidden)void load();};const interval=setInterval(visible,60000);document.addEventListener("visibilitychange",visible);return()=>{cancelled=true;clearInterval(interval);document.removeEventListener("visibilitychange",visible);};},[token,mode,refresh]);
+ return {result,error,busy,reload:()=>setRefresh(n=>n+1)};
+}
+function Status({busy,error,reload}){return <>{busy&&<p role="status" className="text-sm font-semibold text-slate-500">Aggiornamento dati…</p>}{error&&<div role="alert" className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">Dati non disponibili. <button onClick={reload} className="font-bold underline">Riprova</button></div>}</>;}
+function LoadChart({points}) {
+ if(!points.length)return null;
+ const first=points[0],last=points[points.length-1],values=points.map(p=>p.load),min=Math.min(...values),max=Math.max(...values);
+ const spread=Math.max(max-min,Math.max(max*.1,1)),lo=Math.max(0,min-spread*.15),hi=max+spread*.15;
+ const start=Date.parse(first.date),end=Date.parse(last.date),x=p=>start===end?174:42+(Date.parse(p.date)-start)/(end-start)*264,y=v=>112-(v-lo)/(hi-lo)*92;
+ const path=points.map((p,i)=>(i?"L":"M")+x(p)+" "+y(p.load)).join(" ");
+ return <div className="mt-4"><svg viewBox="0 0 320 144" className="h-auto w-full max-w-full" role="img" aria-label={"Carico massimo registrato: "+fmt(first.load)+" kg il "+dateShort(first.date)+", "+fmt(last.load)+" kg il "+dateShort(last.date)}>
+ {[0,1,2].map(n=>{const val=lo+(hi-lo)*n/2;return <g key={n}><line x1="42" x2="306" y1={y(val)} y2={y(val)} stroke="#dbe4ed" strokeDasharray="4 4"/><text x="36" y={y(val)+4} textAnchor="end" fill="#64748b" fontSize="10">{fmt(val)}</text></g>;})}
+ {points.length>1&&<path d={path} fill="none" stroke="#0f988b" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>}
+ {points.map((p,i)=><circle key={p.date} cx={x(p)} cy={y(p.load)} r={i===points.length-1?4:2.7} fill="#0f988b" stroke="white" strokeWidth="1.2"/>)}
+ <text x="42" y="137" fontSize="10" fill="#64748b">{dateShort(first.date)}</text>{points.length>1&&<text x="306" y="137" textAnchor="end" fontSize="10" fill="#64748b">{dateShort(last.date)}</text>}
+ </svg><p className="text-[11px] font-semibold text-slate-500">Carico massimo registrato per giorno (kg). Le ripetizioni possono variare.</p></div>;
+}
+function Progress({token,onCheckin,checkinOpen}){
+ const {result,error,busy,reload}=usePreview(token,"progress");
+ const [period,setPeriod]=useState(90),[exercise,setExercise]=useState("");
+ const start=new Date(Date.now()-period*86400000).toISOString().slice(0,10);
+ const groups=useMemo(()=>(result?.exercises||[]).map(g=>({...g,points:g.points.filter(p=>p.date>=start)})).filter(g=>g.points.length),[result,start]);
+ const selected=groups.find(g=>g.name===exercise)||groups[0],points=selected?.points||[],first=points[0],last=points[points.length-1],change=first&&last?last.load-first.load:0;
+ const completed=(result?.sessions||[]).filter(s=>s.date>=start).length;
+ return <div className="space-y-4">
+ <section className="rounded-3xl bg-[#07111f] p-5 text-white shadow-sm">
+ <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-black uppercase tracking-[.25em] text-teal-300">Il tuo percorso</p><h2 className="mt-1 text-2xl font-black">Progressi</h2></div><span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-teal-300 text-slate-950"><Activity size={23}/></span></div>
+ <div className="mt-4 grid grid-cols-2 gap-2"><div className="rounded-2xl bg-white/10 p-3"><p className="text-xs font-semibold text-slate-300">Allenamenti completati</p><p className="mt-1 text-2xl font-black">{result?completed:"—"}</p></div><div className="rounded-2xl bg-white/10 p-3"><p className="text-xs font-semibold text-slate-300">Esercizi con carichi</p><p className="mt-1 text-2xl font-black">{result?groups.length:"—"}</p></div></div>
+ <div className="mt-4 grid grid-cols-3 gap-2">{[30,90,180].map(n=><button type="button" key={n} aria-pressed={period===n} onClick={()=>setPeriod(n)} className={"rounded-xl py-2.5 text-xs font-black "+(period===n?"bg-teal-300 text-slate-950":"bg-white/10 text-slate-300")}>{n} giorni</button>)}</div>
+ </section>
+ <Status {...{busy,error,reload}}/>
+ <section className={card}><div className="flex items-center justify-between gap-2"><h3 className="text-lg font-black">Andamento carichi</h3><button type="button" onClick={reload} aria-label="Aggiorna progressi" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100"><RefreshCw size={17}/></button></div>
+ {selected?<><label className="mt-3 block text-xs font-bold text-slate-600">Esercizio<select value={selected.name} onChange={e=>setExercise(e.target.value)} className="mt-1 block w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm font-bold text-slate-950">{groups.map(g=><option key={g.name}>{g.name}</option>)}</select></label>
+ <div className="mt-4 grid grid-cols-2 gap-2"><div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs font-bold text-slate-500">Ultimo carico</p><p className="mt-1 text-xl font-black">{fmt(last.load)} kg</p><p className="text-xs text-slate-500">{last.reps} rip. · {dateShort(last.date)}</p></div><div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs font-bold text-slate-500">Variazione nel periodo</p><p className={"mt-1 text-xl font-black "+(change>0?"text-teal-700":"text-slate-950")}>{points.length>1?(change>0?"+":"")+fmt(change)+" kg":"—"}</p><p className="text-xs text-slate-500">{points.length} giorni registrati</p></div></div>
+ <LoadChart points={points}/><details className="mt-3 border-t border-slate-100 pt-3"><summary className="cursor-pointer text-sm font-black text-slate-700">Storico carichi</summary><div className="mt-2 max-h-80 overflow-y-auto overscroll-contain">{[...points].reverse().map(p=><div key={p.date} className="flex items-center justify-between gap-2 border-b border-slate-100 py-2 text-sm"><span>{dateLabel(p.date)}</span><b>{fmt(p.load)} kg · {p.reps} rip.</b></div>)}</div></details>
+ </>:!busy&&<p className="mt-3 text-sm leading-6 text-slate-500">Non ci sono ancora carichi identificabili nel periodo selezionato. Quando completi un allenamento e registri i carichi, i dati compariranno qui.</p>}
+ {result?.unnamed>0&&<p className="mt-3 text-xs text-slate-500">Alcune serie storiche senza nome esercizio non sono incluse nel grafico.</p>}</section>
+ <button type="button" onClick={onCheckin} aria-expanded={checkinOpen} className={card+" flex w-full items-center justify-between gap-3 text-left"}><span className="flex min-w-0 items-center gap-3"><ClipboardCheck className="shrink-0 text-teal-700" size={22}/><span><span className="block font-black">Check-in e foto</span><span className="block text-xs text-slate-500">Controlli e storico del percorso</span></span></span><ChevronDown size={20} className={"shrink-0 "+(checkinOpen?"rotate-180":"")}/></button>
+ </div>;
+}
+function Agenda({token,home,onOpen}){
+ const {result,error,busy,reload}=usePreview(token,"agenda");
+ const now=new Date(),parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now).filter(p=>p.type!=="literal").map(p=>[p.type,p.value])),date=parts.year+"-"+parts.month+"-"+parts.day,clock=parts.hour+":"+parts.minute;
+ const sorted=[...(result?.appointments||[])].sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+ const future=sorted.filter(item=>item.date>date||(item.date===date&&item.end>=clock)),past=sorted.filter(item=>item.date<date||(item.date===date&&item.end<clock));
+ const row=item=><div key={item.id} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-teal-100 text-teal-800"><CalendarDays size={21}/></span><div className="min-w-0 flex-1"><p className="font-black">{categories[item.cat]||"Appuntamento"}</p><p className="mt-1 text-xs font-semibold text-slate-600">{dateLabel(item.date)} · {item.start}–{item.end}</p></div></div>;
+ if(home)return <button type="button" onClick={onOpen} className={card+" flex w-full items-center gap-3 text-left"}><CalendarDays className="shrink-0 text-teal-700" size={23}/><span className="min-w-0 flex-1"><span className="block text-sm font-black">Prossimo appuntamento</span><span className="block text-xs text-slate-600">{future[0]?dateLabel(future[0].date)+" · "+future[0].start:busy?"Aggiornamento…":error?"Apri l’agenda per riprovare":"Nessun appuntamento assegnato"}</span></span><ChevronRight className="shrink-0 text-slate-500" size={18}/></button>;
+ return <div className="space-y-4"><section className="rounded-3xl bg-[#07111f] p-5 text-white"><CalendarDays size={25} className="text-teal-300"/><h2 className="mt-3 text-2xl font-black">Agenda</h2><p className="mt-1 text-sm text-slate-300">Appuntamenti assegnati dal tuo professionista</p></section><Status {...{busy,error,reload}}/><section className={card}><h3 className="mb-3 text-lg font-black">Prossimi appuntamenti</h3><div className="space-y-2">{future.map(row)}{!future.length&&!busy&&<p className="text-sm text-slate-500">Nessun appuntamento in programma.</p>}</div>{result&&!result.connected&&<p className="mt-3 text-xs text-slate-500">In attesa del primo collegamento dall'Agenda TMFIT.</p>}</section>{past.length>0&&<section className={card}><h3 className="mb-3 font-black">Appuntamenti passati</h3><div className="space-y-2">{past.map(row)}</div></section>}</div>;
+}
+function Library(){
+ const [category,setCategory]=useState("Tutti"),[search,setSearch]=useState("");
+ const visible=articles.filter(a=>(category==="Tutti"||a.category===category)&&[a.title,a.intro,a.body].join(" ").toLowerCase().includes(search.toLowerCase()));
+ return <div className="space-y-4"><section className="rounded-3xl bg-[#07111f] p-5 text-white"><BookOpen size={25} className="text-teal-300"/><h2 className="mt-3 text-2xl font-black">Biblioteca TMFIT</h2><p className="mt-1 text-sm text-slate-300">Anteprima della rubrica educativa</p></section><section className={card}><label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2"><Search size={17} className="shrink-0 text-slate-500"/><input aria-label="Cerca contenuti" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cerca contenuti" className="min-w-0 flex-1 bg-transparent p-1 text-sm"/></label><div className="mt-3 flex flex-wrap gap-2">{["Tutti","Allenamento","Nutrizione"].map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>setCategory(c)} className={"rounded-xl px-3 py-2 text-xs font-black "+(category===c?"bg-[#07111f] text-white":"bg-slate-100 text-slate-600")}>{c}</button>)}</div></section>{visible.map(a=><details key={a.id} className={card}><summary className="cursor-pointer"><span className="text-[11px] font-black uppercase tracking-wider text-teal-700">{a.category}</span><span className="mt-1 block text-lg font-black">{a.title}</span><span className="mt-1 block text-sm text-slate-500">{a.intro}</span></summary><p className="mt-3 border-t border-slate-100 pt-3 text-sm leading-6 text-slate-700">{a.body}</p></details>)}{!visible.length&&<p className="text-center text-sm text-slate-500">Nessun contenuto trovato.</p>}</div>;
+}
+export default function ClientPreview(props){if(props.mode==="progress")return <Progress {...props}/>;if(props.mode==="agenda"||props.mode==="agenda-home")return <Agenda {...props} home={props.mode==="agenda-home"}/>;return <Library/>;}
