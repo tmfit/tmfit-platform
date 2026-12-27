@@ -1,4 +1,4 @@
-const TMFIT_SW_VERSION = "5.7";
+const TMFIT_SW_VERSION = "5.8";
 const WORKOUT_SHELL = "tmfit-workout-shell-v1";
 const shellUrl = new URL("/", self.location.origin).href;
 let preparingShell;
@@ -248,6 +248,17 @@ self.addEventListener("push", (event) => {
     };
   }
 
+  if (payload.type === "coach_workout") {
+    const url = new URL(payload.url || "/", self.location.origin);
+    event.waitUntil(self.registration.showNotification(payload.title || "TMFIT · Nuovo allenamento", {
+      body: payload.body || "È disponibile un nuovo riepilogo.",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: payload.tag || "tmfit-coach-workout",
+      data: { type: "coach_workout", url: url.origin === self.location.origin ? url.href : shellUrl }
+    }));
+    return;
+  }
   const title = payload.title || "TMFIT · Recupero terminato";
   const tag = payload.tag || restTimerTag(payload);
   const options = {
@@ -319,6 +330,10 @@ self.addEventListener("notificationclick", (event) => {
 
   event.notification.close();
 
+  if (notificationData.type === "coach_workout") {
+    event.waitUntil(openTmfitWindow(new URL(destination).origin === self.location.origin ? destination : shellUrl));
+    return;
+  }
   if (action === "stop") {
     event.waitUntil(stopRestTimer(notificationData));
     return;
