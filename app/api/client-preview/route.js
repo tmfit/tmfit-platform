@@ -23,24 +23,32 @@ export async function GET(req){
    if(e)throw e;
    return reply({appointments:row?.appointments||[],connected:Boolean(row&&row.revision>=0),updatedAt:row?.revision>=0?row.updated_at:null});
   }
-  if(mode!=="progress")return reply({error:"Richiesta non valida"},400);
+  const demo=mode==="progress-demo";
+  if(mode!=="progress"&&!demo)return reply({error:"Richiesta non valida"},400);
   const cutoff=new Date(Date.now()-180*86400000).toISOString().slice(0,10);
-  const sessions=await allRows(()=>db.from("workout_sessions").select("id,session_date,completed_at").eq("client_id",link.clientId).or("status.eq.completed,completed_at.not.is.null").gte("session_date",cutoff).order("session_date").order("id"));
+  const sessions=demo
+   ? await allRows(()=>db.from("tmfit_preview_workout_sessions").select("id,session_date,title,duration_minutes").eq("client_id",link.clientId).eq("batch_key","matteo_demo_4_weeks_20261227").gte("session_date",cutoff).order("session_date").order("id"))
+   : await allRows(()=>db.from("workout_sessions").select("id,session_date,completed_at").eq("client_id",link.clientId).or("status.eq.completed,completed_at.not.is.null").gte("session_date",cutoff).order("session_date").order("id"));
   const bySession=new Map(sessions.map(s=>[s.id,s.session_date]));
-  const exercises=new Map();let unnamed=0;
+  const exercises=new Map(),history=new Map();let unnamed=0;
+  if(demo)for(const session of sessions)history.set(session.id,{id:session.id,date:session.session_date,title:session.title,duration:session.duration_minutes,sets:[]});
   for(let i=0;i<sessions.length;i+=40){
-   const rows=await allRows(()=>db.from("workout_set_logs").select("id,session_id,load_kg,reps_done,completed,workout_exercises(exercise_name),workout_exercise_sets(workout_exercises(exercise_name))").in("session_id",sessions.slice(i,i+40).map(s=>s.id)).eq("completed",true).order("id"));
+   const ids=sessions.slice(i,i+40).map(s=>s.id);
+   const rows=demo
+    ? await allRows(()=>db.from("tmfit_preview_workout_sets").select("id,session_id,exercise_name,exercise_order,set_number,load_kg,reps_done").in("session_id",ids).order("id"))
+    : await allRows(()=>db.from("workout_set_logs").select("id,session_id,load_kg,reps_done,completed,workout_exercises(exercise_name),workout_exercise_sets(workout_exercises(exercise_name))").in("session_id",ids).eq("completed",true).order("id"));
    for(const row of rows){
-    const exercise=String(row.workout_exercises?.exercise_name||row.workout_exercise_sets?.workout_exercises?.exercise_name||"").trim();
+    const exercise=String(row.exercise_name||row.workout_exercises?.exercise_name||row.workout_exercise_sets?.workout_exercises?.exercise_name||"").trim();
     if(!exercise){unnamed++;continue;}
     const load=Number(row.load_kg),reps=Number(row.reps_done),date=bySession.get(row.session_id);
     if(!date||!Number.isFinite(load)||load<=0||!Number.isFinite(reps)||reps<=0)continue;
+    if(demo)history.get(row.session_id)?.sets.push({name:exercise,order:row.exercise_order,set:row.set_number,load,reps});
     const key=exercise.toLocaleLowerCase("it-IT").replace(/\s+/g," ");
     if(!exercises.has(key))exercises.set(key,{name:exercise,days:new Map()});
     const group=exercises.get(key),old=group.days.get(date);
     if(!old||load>old.load||(load===old.load&&reps>old.reps))group.days.set(date,{date,load,reps});
    }
   }
-  return reply({sessions:sessions.map(s=>({date:s.session_date})),exercises:[...exercises.values()].map(g=>({name:g.name,points:[...g.days.values()].sort((a,b)=>a.date.localeCompare(b.date))})).sort((a,b)=>a.name.localeCompare(b.name,"it")),unnamed});
+  return reply({sessions:sessions.map(s=>({date:s.session_date})),exercises:[...exercises.values()].map(g=>({name:g.name,points:[...g.days.values()].sort((a,b)=>a.date.localeCompare(b.date))})).sort((a,b)=>a.name.localeCompare(b.name,"it")),unnamed,...(demo?{simulated:true,history:[...history.values()].reverse().map(h=>({...h,sets:h.sets.sort((a,b)=>a.order-b.order||a.set-b.set)}))}:{})});
  }catch{return reply({error:"Dati temporaneamente non disponibili"},503);}
 }
