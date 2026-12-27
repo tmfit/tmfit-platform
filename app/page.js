@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createClient } from "@supabase/supabase-js";
 import ClientHomePanel from "../components/client/ClientHomePanel";
+import ClientPreview from "../components/client/ClientPreview";
 import ClientCheckinWizard from "../components/client/ClientCheckinWizard";
 import WorkoutCompletionPanel from "../components/client/WorkoutCompletionPanel";
 import useWorkoutSync from "../components/client/useWorkoutSync";
@@ -34,6 +35,8 @@ import TmfitPdfComposer from "../components/professional/TmfitPdfComposer";
 import CoachMobile from "../components/professional/CoachMobile";
 import {
   Activity,
+  BookOpen,
+  CalendarDays,
   Bell,
   BellRing,
   Camera,
@@ -23504,10 +23507,13 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
   const [coachView, setCoachView] = useState(false);
   const [coachMobileViewport, setCoachMobileViewport] = useState(false);
   const [coachLinked, setCoachLinked] = useState(false);
+  const [progressCheckinOpen,setProgressCheckinOpen]=useState(false);
   const [compactOfflineEnabled, setCompactOfflineEnabled] = useState(false);
   const [coachNotice, setCoachNotice] = useState(null);
   const coachSeen = useRef(null);
   const canOpenMatteoCoach = canSync && online && coachLinked;
+  const previewAllowed = canOpenMatteoCoach && coachMobileViewport;
+  const previewToken = previewAllowed ? session.access_token : null;
   useEffect(() => {try {setCompactOfflineEnabled(localStorage.getItem("tmfit_compact_offline_"+userId)==="1");} catch {}},[userId]);
   useEffect(() => {
     let cancelled = false;
@@ -23677,10 +23683,12 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
     if (dietView === "history") setDietView("integration");
   }, [dietView]);
 
+  useEffect(()=>{if(!previewAllowed&&(selectedTab==="agenda_preview"||selectedTab==="library_preview"))setActiveTab("home");},[previewAllowed,selectedTab]);
+
   const clientTabs = [
     { id: "home", label: "Home", icon: <HomeIcon size={19} /> },
     { id: "training", label: "Allenamento", icon: <Dumbbell size={19} /> },
-    { id: "update", label: "Update", icon: <RefreshCw size={19} /> },
+    { id: "update", label: previewAllowed ? "Progressi" : "Update", icon: previewAllowed ? <Activity size={19} /> : <RefreshCw size={19} /> },
     { id: "diet", label: "Nutrizione", icon: <FileText size={19} /> }
   ];
 
@@ -23690,6 +23698,7 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
     ...(canOpenMatteoCoach && coachMobileViewport ? [{
       id: "coach_reports", label: "REPORT UTENTI", icon: <ClipboardCheck size={18} />
     }] : []),
+    ...(previewAllowed ? [{id:"agenda_preview",label:"Agenda",icon:<CalendarDays size={18}/>},{id:"library_preview",label:"Biblioteca TMFIT",icon:<BookOpen size={18}/>}]:[]),
     { id: "posts", label: "Bacheca", icon: <Megaphone size={18} /> },
     { id: "support", label: "Assistenza", icon: <LifeBuoy size={18} /> }
   ];
@@ -24938,6 +24947,7 @@ function getExerciseHistory(exercise) {
 
         {activeTab === "home" && (
           <div className="space-y-4">
+            {previewAllowed&&<ClientPreview mode="agenda-home" token={previewToken} onOpen={()=>setActiveTab("agenda_preview")}/> }
             <ClientHomePanel
             firstName={client?.first_name || fullName(client).split(" ")[0] || "Cliente"}
             nextWorkout={{
@@ -24978,7 +24988,7 @@ function getExerciseHistory(exercise) {
               detail: latestCheckin
                 ? `Ultimo: ${formatClientDate(latestCheckin.checkin_date || latestCheckin.created_at)}`
                 : "Nessun check-in inviato",
-              onClick: () => setActiveTab("update")
+              onClick: () => {if(previewAllowed)setProgressCheckinOpen(true);setActiveTab("update");}
             }}
             dietStatus={{
               active: Boolean(latestDiet),
@@ -25142,7 +25152,10 @@ function getExerciseHistory(exercise) {
           </div>
         )}
 
-        {activeTab === "update" && (
+        {activeTab === "update" && previewAllowed && <ClientPreview mode="progress" token={previewToken} checkinOpen={progressCheckinOpen} onCheckin={()=>setProgressCheckinOpen(value=>!value)}/>}
+        {activeTab === "agenda_preview" && previewAllowed && <ClientPreview mode="agenda" token={previewToken}/>}
+        {activeTab === "library_preview" && previewAllowed && <ClientPreview mode="library"/>}
+        {activeTab === "update" && (!previewAllowed || progressCheckinOpen) && (
           <div className="space-y-4">
             <ClientCheckinWizard
               form={checkinForm}
