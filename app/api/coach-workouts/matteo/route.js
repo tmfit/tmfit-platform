@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { linkedMatteoCoach } from "../../../../lib/matteo-coach-access";
+import { authorizedMatteoCoachSession } from "../../../../lib/matteo-coach-access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,7 +27,15 @@ export async function GET(request) {
     const {data,error}=await auth.auth.getUser(token);
     if(error||!data?.user) return respond({error:"Accesso richiesto"},401);
     const db=createClient(url,service,config);
-    const link=await linkedMatteoCoach(db,data.user.id);
+    if(request.nextUrl.searchParams.get("admin_access")==="1"){
+      const {data:profile,error:profileError}=await db.from("profiles").select("role").eq("id",data.user.id).maybeSingle();
+      if(profileError)throw profileError;
+      if(profile?.role!=="professional")return respond({allowed:false},403);
+      const {data:links,error:linksError}=await db.from("coach_mobile_links").select("user_id").eq("professional_id",data.user.id).eq("enabled",true).limit(1);
+      if(linksError)throw linksError;
+      return respond({allowed:Boolean(links?.length)});
+    }
+    const link=await authorizedMatteoCoachSession(db,data.user.id,token);
     if(!link) return respond({error:"Accesso non autorizzato"},403);
     if(request.nextUrl.searchParams.get("access")==="1") return respond({allowed:true});
     const sessionId=request.nextUrl.searchParams.get("session");
