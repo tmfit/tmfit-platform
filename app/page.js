@@ -23504,18 +23504,16 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
   const [coachView, setCoachView] = useState(false);
   const [coachMobileViewport, setCoachMobileViewport] = useState(false);
   const [coachLinked, setCoachLinked] = useState(false);
-  const [compactOfflineEnabled, setCompactOfflineEnabled] = useState(false);
   const [coachNotice, setCoachNotice] = useState(null);
   const coachSeen = useRef(null);
   const canOpenMatteoCoach = canSync && online && coachLinked;
-  useEffect(() => {try {setCompactOfflineEnabled(localStorage.getItem("tmfit_compact_offline_"+userId)==="1");} catch {}},[userId]);
   useEffect(() => {
     let cancelled = false;
     setCoachLinked(false);
     if (!canSync || !online || !coachMobileViewport || !session.access_token) return;
     fetch("/api/coach-workouts/matteo?access=1", {cache:"no-store",headers:{Authorization:"Bearer "+session.access_token}})
       .then(async (res) => res.ok && Boolean((await res.json()).allowed))
-      .then((allowed) => {if (!cancelled) {setCoachLinked(Boolean(allowed));setCompactOfflineEnabled(Boolean(allowed));try {localStorage.setItem("tmfit_compact_offline_"+userId,allowed?"1":"0");} catch {}}})
+      .then((allowed) => {if (!cancelled) setCoachLinked(Boolean(allowed));})
       .catch(() => {});
     return () => {cancelled = true;};
   }, [canSync, online, coachMobileViewport, session.access_token]);
@@ -24845,7 +24843,6 @@ function getExerciseHistory(exercise) {
           </div>
         )}
         {(activeTab === "home" || activeTab === "training") && (plans.length > 0 || localOnly || workoutRecords.length > 0 || workoutOpenError) && (
-          compactOfflineEnabled && coachMobileViewport ? (
           <div className="space-y-2 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-700">
             <div className="flex items-center justify-between gap-2"><p role="status" className="flex min-w-0 items-center gap-2 text-sm font-bold">{offlineReady && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-teal-100 text-teal-800"><Check size={14}/></span>}
               {offlineReady ? "Scheda pronta offline" : offlineStorageError ? "Salvataggio sul dispositivo non riuscito"
@@ -24889,51 +24886,6 @@ function getExerciseHistory(exercise) {
               );
             })}
           </div>
-          ) : (
-          <div className="space-y-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
-            <p role="status" className="font-bold">
-              {offlineReady ? "Scheda pronta offline" : offlineStorageError ? "Salvataggio sul dispositivo non riuscito"
-                : preparingOffline ? "Preparazione offline in corso…" : offlinePreparationIssue ? "Scheda non pronta offline"
-                : "Scheda da scaricare per l’uso offline"}
-            </p>
-            {!offlineReady && !localOnly && offlinePreparationIssue && (
-              <p>{offlinePreparationIssue === "browser" ? "Apri TMFIT direttamente in Safari o Chrome e riprova."
-                : offlinePreparationIssue === "storage" ? "Il browser non ha salvato i file per l’uso offline."
-                : "Il download per l’uso offline non è riuscito. Puoi comunque iniziare la seduta online."}</p>
-            )}
-            {!offlineReady && localOnly && <p>Collegati a Internet e apri Allenamento per preparare la scheda.</p>}
-            {!offlineReady && !localOnly && !preparingOffline && <button type="button" className="font-bold underline" onClick={() => {
-              if (offlineStorageError || !offlineAccount?.plans?.length) void loadClientArea();
-              else void prepareOffline();
-            }}>Riprova preparazione offline</button>}
-            {workoutOpenError && <p role="alert" className="text-red-700">{workoutOpenError}{" "}
-              {failedWorkoutOpen.current && <button type="button" className="font-bold underline" onClick={() => openWorkoutPlayer(...failedWorkoutOpen.current)}>Riprova</button>}
-            </p>}
-            {localOnly && online && <button type="button" className="font-bold underline" onClick={onReauthenticate}>Accedi per sincronizzare</button>}
-            {workoutActivity.map((record) => {
-              const pending = record.revision > record.syncedRevision;
-              const confirmed = !pending && Boolean(record.receipt?.session?.completed_at);
-              const syncError = syncErrors[record.sessionId];
-              return (
-                <div key={record.key} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
-                  <div aria-live="polite">
-                    <p className="font-bold">{record.day.title || "Seduta"}</p>
-                    <p>{confirmed ? "Sincronizzato · Nello storico" : record.summary ? "Seduta salvata sul telefono" : "Bozza salvata sul telefono"}</p>
-                    {pending && <p>{workoutUploadLabel(record, activeUpload, online)}</p>}
-                    {pending && syncError === "migration" && <p>Salvataggio online momentaneamente non disponibile.</p>}
-                  </div>
-                  <button type="button" className="font-bold underline" onClick={async () => {
-                    try {
-                      const latest = await readWorkout(record.key);
-                      if (latest) showWorkout(await resumeWorkout(latest));
-                    } catch { setWorkoutOpenError("Impossibile leggere la seduta sul dispositivo. Riprova."); }
-                  }}>{record.summary || confirmed ? "Apri riepilogo" : "Riprendi seduta"}</button>
-                  {pending && online && syncError === "login" && !localOnly && <button type="button" className="font-bold underline" onClick={onReauthenticate}>Accedi per sincronizzare</button>}
-                </div>
-              );
-            })}
-          </div>
-          )
         )}
 
         {activeTab === "home" && (
