@@ -2,7 +2,8 @@
 module.exports = {
   content: [
     "./app/**/*.{js,jsx}",
-    "./lib/**/*.{js,jsx}"
+    "./lib/**/*.{js,jsx}",
+    "./components/client/ClientPreview.js"
   ],
   theme: {
     extend: {
