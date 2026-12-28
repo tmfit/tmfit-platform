@@ -23682,12 +23682,12 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
     if (dietView === "history") setDietView("integration");
   }, [dietView]);
 
-  useEffect(()=>{if(!previewAllowed&&(selectedTab==="agenda_preview"||selectedTab==="library_preview"||selectedTab==="checkin_preview"))setActiveTab("home");},[previewAllowed,selectedTab]);
+  useEffect(()=>{if(!previewAllowed&&(selectedTab==="agenda_preview"||selectedTab==="library_preview"))setActiveTab("home");},[previewAllowed,selectedTab]);
 
   const clientTabs = [
     { id: "home", label: "Home", icon: <HomeIcon size={19} /> },
     { id: "training", label: "Allenamento", icon: <Dumbbell size={19} /> },
-    { id: "update", label: previewAllowed ? "Progressi" : "Update", icon: previewAllowed ? <Activity size={19} /> : <RefreshCw size={19} /> },
+    { id: "update", label: "Progressi", icon: <Activity size={19} /> },
     { id: "diet", label: "Nutrizione", icon: <FileText size={19} /> }
   ];
 
@@ -23697,7 +23697,8 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
     ...(canOpenMatteoCoach && coachMobileViewport ? [{
       id: "coach_reports", label: "REPORT UTENTI", icon: <ClipboardCheck size={18} />
     }] : []),
-    ...(previewAllowed ? [{id:"agenda_preview",label:"Agenda",icon:<CalendarDays size={18}/>},{id:"library_preview",label:"Biblioteca TMFIT",icon:<BookOpen size={18}/>},{id:"checkin_preview",label:"Check-in",icon:<ClipboardCheck size={18}/>}]:[]),
+    ...(previewAllowed ? [{id:"agenda_preview",label:"Agenda",icon:<CalendarDays size={18}/>},{id:"library_preview",label:"Biblioteca TMFIT",icon:<BookOpen size={18}/>}]:[]),
+    {id:"checkin_preview",label:"Check-in",icon:<ClipboardCheck size={18}/>},
     { id: "posts", label: "Bacheca", icon: <Megaphone size={18} /> },
     { id: "support", label: "Assistenza", icon: <LifeBuoy size={18} /> }
   ];
@@ -24987,7 +24988,7 @@ function getExerciseHistory(exercise) {
               detail: latestCheckin
                 ? `Ultimo: ${formatClientDate(latestCheckin.checkin_date || latestCheckin.created_at)}`
                 : "Nessun check-in inviato",
-              onClick: () => setActiveTab(previewAllowed?"checkin_preview":"update")
+              onClick: () => setActiveTab("checkin_preview")
             }}
             dietStatus={{
               active: Boolean(latestDiet),
@@ -25151,10 +25152,10 @@ function getExerciseHistory(exercise) {
           </div>
         )}
 
-        {activeTab === "update" && previewAllowed && <ClientPreview mode="progress" token={previewToken} demoAllowed={canOpenMatteoCoach && coachMobileViewport}/>}
+        {activeTab === "update" && <ClientPreview key={userId} mode="progress" token={session.access_token} demoAllowed={previewAllowed}/>}
         {activeTab === "agenda_preview" && previewAllowed && <ClientPreview mode="agenda" token={previewToken}/>}
         {activeTab === "library_preview" && previewAllowed && <ClientPreview mode="library"/>}
-        {((activeTab === "update" && !previewAllowed) || (activeTab === "checkin_preview" && previewAllowed)) && (
+        {activeTab === "checkin_preview" && (
           <div className="space-y-4">
             <ClientCheckinWizard
               form={checkinForm}
@@ -25210,7 +25211,7 @@ function getExerciseHistory(exercise) {
           </div>
         )}
 
-        {activeTab === "update" && !previewAllowed && (
+        {activeTab === "checkin_preview" && !previewAllowed && (
           <div className="space-y-5">
             <Card className="p-5">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
