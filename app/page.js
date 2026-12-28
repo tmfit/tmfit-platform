@@ -17412,7 +17412,8 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                 </div>
               </Card>
 
-              <div className="grid gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+              <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+                <div className="min-w-0 space-y-3">
                 <Card className="overflow-hidden">
                   <div className="border-b border-slate-200 bg-white px-5 py-4">
                     <p className="text-[11px] font-black uppercase tracking-[0.25em] text-teal-700">
@@ -17494,13 +17495,12 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                     </Button>
                   </form>
                 </Card>
-                <div className="xl:col-start-1 xl:row-start-2">
                   {selectedClient?.id && String(selectedClient.professional_id) === String(session.user.id) && (
                     <ManualSupplementProtocol key={session.user.id + ":" + selectedClient.id} clientId={selectedClient.id} professionalId={session.user.id} />
                   )}
                 </div>
 
-                <div className="space-y-5 xl:col-start-2 xl:row-start-1 xl:row-span-2">
+                <div className="min-w-0 space-y-5">
                   <Card className="overflow-hidden">
                     <div className="border-b border-slate-200 bg-white px-5 py-4">
                       <p className="text-[11px] font-black uppercase tracking-[0.25em] text-teal-700">
