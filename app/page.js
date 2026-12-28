@@ -23682,7 +23682,7 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
     if (dietView === "history") setDietView("integration");
   }, [dietView]);
 
-  useEffect(()=>{if(!previewAllowed&&(selectedTab==="agenda_preview"||selectedTab==="library_preview"))setActiveTab("home");},[previewAllowed,selectedTab]);
+  useEffect(()=>{if(selectedTab==="library_preview"||(!previewAllowed&&selectedTab==="agenda_preview"))setActiveTab("home");},[previewAllowed,selectedTab]);
 
   const clientTabs = [
     { id: "home", label: "Home", icon: <HomeIcon size={19} /> },
@@ -23697,7 +23697,6 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
     ...(canOpenMatteoCoach && coachMobileViewport ? [{
       id: "coach_reports", label: "REPORT UTENTI", icon: <ClipboardCheck size={18} />
     }] : []),
-    ...(previewAllowed ? [{id:"agenda_preview",label:"Agenda",icon:<CalendarDays size={18}/>},{id:"library_preview",label:"Biblioteca TMFIT",icon:<BookOpen size={18}/>}]:[]),
     {id:"checkin_preview",label:"Check-in",icon:<ClipboardCheck size={18}/>},
     { id: "posts", label: "Bacheca", icon: <Megaphone size={18} /> },
     { id: "support", label: "Assistenza", icon: <LifeBuoy size={18} /> }
@@ -24801,6 +24800,18 @@ function getExerciseHistory(exercise) {
           </button>
 
           <div className="flex items-center gap-2">
+            {previewAllowed && (
+              <button
+                type="button"
+                onClick={() => {setActiveTab("agenda_preview");setDrawerOpen(false);}}
+                aria-label="Apri Agenda TMFIT"
+                title="Agenda TMFIT"
+                aria-pressed={activeTab === "agenda_preview"}
+                className={"tmfit-tap flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border shadow-lg transition active:scale-[.96] " + (activeTab === "agenda_preview" ? "border-teal-300 bg-teal-300 text-[#07111f]" : "border-white/10 bg-white/10 text-white")}
+              >
+                <CalendarDays size={19} />
+              </button>
+            )}
             <button
               type="button"
               onClick={openClientPosts}
@@ -24947,7 +24958,6 @@ function getExerciseHistory(exercise) {
 
         {activeTab === "home" && (
           <div className="space-y-4">
-            {previewAllowed&&<ClientPreview mode="agenda-home" token={previewToken} onOpen={()=>setActiveTab("agenda_preview")}/> }
             <ClientHomePanel
             firstName={client?.first_name || fullName(client).split(" ")[0] || "Cliente"}
             nextWorkout={{
@@ -25154,7 +25164,6 @@ function getExerciseHistory(exercise) {
 
         {activeTab === "update" && <ClientPreview key={userId} mode="progress" token={session.access_token} demoAllowed={previewAllowed}/>}
         {activeTab === "agenda_preview" && previewAllowed && <ClientPreview mode="agenda" token={previewToken}/>}
-        {activeTab === "library_preview" && previewAllowed && <ClientPreview mode="library"/>}
         {activeTab === "checkin_preview" && (
           <div className="space-y-4">
             <ClientCheckinWizard
