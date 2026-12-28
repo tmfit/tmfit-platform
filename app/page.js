@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { createClient } from "@supabase/supabase-js";
 import ClientHomePanel from "../components/client/ClientHomePanel";
 import ClientPreview from "../components/client/ClientPreview";
+import HistoryImport from "../components/admin/HistoryImport";
 import ClientCheckinWizard from "../components/client/ClientCheckinWizard";
 import WorkoutCompletionPanel from "../components/client/WorkoutCompletionPanel";
 import useWorkoutSync from "../components/client/useWorkoutSync";
@@ -14966,6 +14967,10 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                   ))}
                 </div>
               </Card>
+
+              {clientPanel === "overview" && selectedClient?.id && String(selectedClient.professional_id) === String(session.user.id) && (
+                <HistoryImport key={session.user.id+":"+selectedClient.id} client={selectedClient} professionalId={session.user.id} supabase={supabase} loadExcel={loadWorkoutExcelLibrary}/>
+              )}
 
               {clientPanel === "overview" && (
                 <CoachClientSnapshot
