@@ -10644,6 +10644,34 @@ export default function Home() {
     </Card>
   </div>;
 }
+function ProgramClientSearch({clients, selectedId, onSelect}) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const inputRef = useRef(null);
+  const listRef = useRef(null);
+  const selected = clients.find(client => String(client.id) === String(selectedId));
+  const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+  const tokens = normalize(query).split(/\s+/).filter(Boolean);
+  const results = clients.filter(client => tokens.every(token => normalize(fullName(client)).includes(token)));
+  function choose(client) { onSelect(String(client.id)); setQuery(""); setOpen(false); }
+  return (
+    <div className="relative" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) {setOpen(false);setQuery("");} }}>
+      <div className="flex items-center gap-2 rounded-2xl border border-slate-300 bg-white px-3">
+        <Search size={17} className="shrink-0 text-slate-400" />
+        <input ref={inputRef} aria-label="Cerca cliente per nome o cognome" aria-expanded={open} autoComplete="off" className="min-w-0 flex-1 bg-transparent py-3 text-sm font-bold text-slate-950 outline-none" placeholder={selected ? fullName(selected) : "Cerca cliente per nome o cognome"} value={open ? query : selected ? fullName(selected) : ""} onFocus={() => {setQuery("");setOpen(true);}} onChange={event => {setQuery(event.target.value);setOpen(true);}} onKeyDown={event => {
+          if (event.key === "Escape") {setOpen(false);setQuery("");inputRef.current?.blur();}
+          if (event.key === "ArrowDown") {event.preventDefault();listRef.current?.querySelector("button")?.focus();}
+          if (event.key === "Enter" && open && results.length === 1) {event.preventDefault();choose(results[0]);inputRef.current?.blur();}
+        }}/>
+      </div>
+      {open && <div ref={listRef} className="mt-1 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-sm">
+        {results.length === 0 && <p className="px-3 py-3 text-sm font-semibold text-slate-500">Nessun cliente trovato</p>}
+        {results.map(client => <button type="button" key={client.id} onClick={() => choose(client)} className={"w-full rounded-xl px-3 py-2.5 text-left text-sm font-bold hover:bg-teal-50 focus:bg-teal-50 " + (String(client.id) === String(selectedId) ? "bg-teal-50 text-teal-800" : "text-slate-950")}>{fullName(client)}</button>)}
+      </div>}
+    </div>
+  );
+}
+
 function ManualSupplementProtocol({clientId, professionalId}) {
   const [items, setItems] = useState([]);
   const [name, setName] = useState("");
@@ -15896,18 +15924,7 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                         </span>
                       </div>
 
-                      <Select
-                        value={selectedClientId || ""}
-                        onChange={(event) => setSelectedClientId(event.target.value)}
-                        className="border-slate-300 bg-white text-slate-950"
-                      >
-                        <option value="">Seleziona cliente</option>
-                        {clients.map((client) => (
-                          <option key={client.id} value={String(client.id)}>
-                            {fullName(client)}
-                          </option>
-                        ))}
-                      </Select>
+                      <ProgramClientSearch clients={clients} selectedId={selectedClientId} onSelect={setSelectedClientId} />
 
                       <div className="mt-2 flex flex-wrap gap-2">
                         <Pill className="bg-teal-50 text-teal-700 ring-1 ring-teal-100">
@@ -16012,18 +16029,7 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
 
                       {clients.length > 0 && (
                         <div className="mt-3">
-                          <Select
-                            value={selectedClientId || ""}
-                            onChange={(event) => setSelectedClientId(event.target.value)}
-                            className="border-slate-300 bg-white text-slate-950"
-                          >
-                            <option value="">Seleziona cliente</option>
-                            {clients.map((client) => (
-                              <option key={client.id} value={String(client.id)}>
-                                {fullName(client)}
-                              </option>
-                            ))}
-                          </Select>
+                          <ProgramClientSearch clients={clients} selectedId={selectedClientId} onSelect={setSelectedClientId} />
                         </div>
                       )}
                     </div>
