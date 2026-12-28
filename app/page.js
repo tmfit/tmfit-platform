@@ -10944,21 +10944,6 @@ const [editingProgramTitle, setEditingProgramTitle] = useState("");
     end_date: ""
   });
 
-  const [measurementForm, setMeasurementForm] = useState({
-    measurement_date: today(),
-    weight_kg: "",
-    body_fat_percentage: "",
-    lean_mass_kg: "",
-    waist_cm: "",
-    hips_cm: "",
-    chest_cm: "",
-    abdomen_cm: "",
-    right_arm_cm: "",
-    left_arm_cm: "",
-    right_thigh_cm: "",
-    left_thigh_cm: "",
-    notes: ""
-  });
 const [privateNoteText, setPrivateNoteText] = useState("");
 const [savingPrivateNote, setSavingPrivateNote] = useState(false);
   const [postForm, setPostForm] = useState({
@@ -13370,54 +13355,6 @@ try {
       setSavingPlan(false);
     }
   }
-    async function saveMeasurement(event) {
-    event.preventDefault();
-
-    if (!selectedClient) return;
-
-    const payload = {
-      client_id: Number(selectedClient.id),
-      professional_id: session.user.id,
-      measurement_date: measurementForm.measurement_date || today(),
-      weight_kg: numberOrNull(measurementForm.weight_kg),
-      body_fat_percentage: numberOrNull(measurementForm.body_fat_percentage),
-      lean_mass_kg: numberOrNull(measurementForm.lean_mass_kg),
-      waist_cm: numberOrNull(measurementForm.waist_cm),
-      hips_cm: numberOrNull(measurementForm.hips_cm),
-      chest_cm: numberOrNull(measurementForm.chest_cm),
-      abdomen_cm: numberOrNull(measurementForm.abdomen_cm),
-      right_arm_cm: numberOrNull(measurementForm.right_arm_cm),
-      left_arm_cm: numberOrNull(measurementForm.left_arm_cm),
-      right_thigh_cm: numberOrNull(measurementForm.right_thigh_cm),
-      left_thigh_cm: numberOrNull(measurementForm.left_thigh_cm),
-      notes: measurementForm.notes || null
-    };
-
-    const { error } = await supabase.from("client_measurements").insert(payload);
-
-    if (error) {
-      alert(error.message);
-      return;
-    }
-
-    setMeasurementForm({
-      measurement_date: today(),
-      weight_kg: "",
-      body_fat_percentage: "",
-      lean_mass_kg: "",
-      waist_cm: "",
-      hips_cm: "",
-      chest_cm: "",
-      abdomen_cm: "",
-      right_arm_cm: "",
-      left_arm_cm: "",
-      right_thigh_cm: "",
-      left_thigh_cm: "",
-      notes: ""
-    });
-
-    await loadClientBundle(selectedClient.id);
-  }
 
   async function uploadDiet(event) {
     event.preventDefault();
@@ -14906,7 +14843,9 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
   className={`mx-auto grid gap-4 p-3 pb-28 md:p-5 ${
     activeTab === "programs" || activeTab === "dashboard"
       ? "max-w-[1800px] xl:grid-cols-1"
-      : "max-w-7xl xl:grid-cols-[260px_minmax(0,1fr)]"
+      : activeTab === "clients" && clientPanel === "visits"
+        ? "max-w-[1600px] xl:grid-cols-[235px_minmax(0,1fr)]"
+        : "max-w-7xl xl:grid-cols-[260px_minmax(0,1fr)]"
   }`}
 >
         <aside
@@ -15045,9 +14984,10 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 p-3">
+                <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-4">
                   {[
                     { id: "overview", label: "Panoramica", helper: "Stato cliente" },
+                    { id: "visits", label: "Visite", helper: "Storico e Excel" },
                     { id: "new", label: "Nuovo", helper: "Crea accesso" },
                     { id: "notes", label: "Note", helper: "Solo coach" }
                   ].map((item) => (
@@ -15074,8 +15014,10 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                 </div>
               </Card>
 
-              {clientPanel === "overview" && selectedClient?.id && String(selectedClient.professional_id) === String(session.user.id) && (
-                <HistoryImport key={session.user.id+":"+selectedClient.id} client={selectedClient} professionalId={session.user.id} supabase={supabase} loadExcel={loadWorkoutExcelLibrary}/>
+              {clientPanel === "visits" && (
+                selectedClient?.id && String(selectedClient.professional_id) === String(session.user.id)
+                  ? <HistoryImport key={session.user.id+":"+selectedClient.id} client={selectedClient} professionalId={session.user.id} supabase={supabase} loadExcel={loadWorkoutExcelLibrary}/>
+                  : <Card className="p-5"><Empty title="Seleziona un cliente" text="Scegli il cliente per consultare lo storico e caricare il file Excel."/></Card>
               )}
 
               {clientPanel === "overview" && (
@@ -17003,240 +16945,10 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                 </Card>
               </div>
 
-              <div className="grid gap-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-                <Card className="overflow-hidden">
-                  <div className="border-b border-slate-200 bg-slate-50 px-5 py-4">
-                    <p className="text-[11px] font-black uppercase tracking-[0.25em] text-teal-700">
-                      Nuova misurazione
-                    </p>
-                    <h2 className="mt-1 text-xl font-black text-slate-950">
-                      Dati corporei e circonferenze
-                    </h2>
-                    <p className="mt-1 text-sm font-semibold leading-6 text-slate-500">
-                      Compila solo i valori disponibili. I campi vuoti vengono salvati come non presenti.
-                    </p>
-                  </div>
-
-                  {!selectedClient ? (
-                    <div className="p-5">
-                      <Empty
-                        title="Seleziona un cliente"
-                        text="Prima scegli un cliente dalla sidebar o dalla sezione Clienti."
-                      />
-                    </div>
-                  ) : (
-                    <form onSubmit={saveMeasurement} className="grid gap-5 p-5">
-                      <div className="rounded-[1.4rem] border border-slate-200 bg-white p-4">
-                        <div className="mb-4 flex items-center justify-between gap-3">
-                          <div>
-                            <p className="text-sm font-black text-slate-950">
-                              Composizione
-                            </p>
-                            <p className="mt-1 text-xs font-bold text-slate-500">
-                              Data, peso, massa grassa e massa magra.
-                            </p>
-                          </div>
-                          <Pill className="bg-teal-50 text-teal-700">
-                            Base
-                          </Pill>
-                        </div>
-
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <Label title="Data misurazione">
-                            <Input
-                              type="date"
-                              value={measurementForm.measurement_date}
-                              onChange={(event) =>
-                                setMeasurementForm({
-                                  ...measurementForm,
-                                  measurement_date: event.target.value
-                                })
-                              }
-                            />
-                          </Label>
-
-                          <Label title="Peso kg">
-                            <Input
-                              type="number"
-                              value={measurementForm.weight_kg}
-                              onChange={(event) =>
-                                setMeasurementForm({
-                                  ...measurementForm,
-                                  weight_kg: event.target.value
-                                })
-                              }
-                            />
-                          </Label>
-
-                          <Label title="Body fat %">
-                            <Input
-                              type="number"
-                              value={measurementForm.body_fat_percentage}
-                              onChange={(event) =>
-                                setMeasurementForm({
-                                  ...measurementForm,
-                                  body_fat_percentage: event.target.value
-                                })
-                              }
-                            />
-                          </Label>
-
-                          <Label title="Massa magra kg">
-                            <Input
-                              type="number"
-                              value={measurementForm.lean_mass_kg}
-                              onChange={(event) =>
-                                setMeasurementForm({
-                                  ...measurementForm,
-                                  lean_mass_kg: event.target.value
-                                })
-                              }
-                            />
-                          </Label>
-                        </div>
-                      </div>
-
-                      <div className="rounded-[1.4rem] border border-slate-200 bg-slate-50 p-4">
-                        <div className="mb-4 flex items-center justify-between gap-3">
-                          <div>
-                            <p className="text-sm font-black text-slate-950">
-                              Circonferenze
-                            </p>
-                            <p className="mt-1 text-xs font-bold text-slate-500">
-                              Vita, fianchi, arti e distretti principali.
-                            </p>
-                          </div>
-                          <Pill className="bg-white text-slate-700">
-                            cm
-                          </Pill>
-                        </div>
-
-                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                          <Label title="Vita cm">
-                            <Input
-                              type="number"
-                              value={measurementForm.waist_cm}
-                              onChange={(event) =>
-                                setMeasurementForm({
-                                  ...measurementForm,
-                                  waist_cm: event.target.value
-                                })
-                              }
-                            />
-                          </Label>
-
-                          <Label title="Fianchi cm">
-                            <Input
-                              type="number"
-                              value={measurementForm.hips_cm}
-                              onChange={(event) =>
-                                setMeasurementForm({
-                                  ...measurementForm,
-                                  hips_cm: event.target.value
-                                })
-                              }
-                            />
-                          </Label>
-
-                          <Label title="Petto cm">
-                            <Input
-                              type="number"
-                              value={measurementForm.chest_cm}
-                              onChange={(event) =>
-                                setMeasurementForm({
-                                  ...measurementForm,
-                                  chest_cm: event.target.value
-                                })
-                              }
-                            />
-                          </Label>
-
-                          <Label title="Addome cm">
-                            <Input
-                              type="number"
-                              value={measurementForm.abdomen_cm}
-                              onChange={(event) =>
-                                setMeasurementForm({
-                                  ...measurementForm,
-                                  abdomen_cm: event.target.value
-                                })
-                              }
-                            />
-                          </Label>
-
-                          <Label title="Braccio dx cm">
-                            <Input
-                              type="number"
-                              value={measurementForm.right_arm_cm}
-                              onChange={(event) =>
-                                setMeasurementForm({
-                                  ...measurementForm,
-                                  right_arm_cm: event.target.value
-                                })
-                              }
-                            />
-                          </Label>
-
-                          <Label title="Braccio sx cm">
-                            <Input
-                              type="number"
-                              value={measurementForm.left_arm_cm}
-                              onChange={(event) =>
-                                setMeasurementForm({
-                                  ...measurementForm,
-                                  left_arm_cm: event.target.value
-                                })
-                              }
-                            />
-                          </Label>
-
-                          <Label title="Coscia dx cm">
-                            <Input
-                              type="number"
-                              value={measurementForm.right_thigh_cm}
-                              onChange={(event) =>
-                                setMeasurementForm({
-                                  ...measurementForm,
-                                  right_thigh_cm: event.target.value
-                                })
-                              }
-                            />
-                          </Label>
-
-                          <Label title="Coscia sx cm">
-                            <Input
-                              type="number"
-                              value={measurementForm.left_thigh_cm}
-                              onChange={(event) =>
-                                setMeasurementForm({
-                                  ...measurementForm,
-                                  left_thigh_cm: event.target.value
-                                })
-                              }
-                            />
-                          </Label>
-                        </div>
-                      </div>
-
-                      <Label title="Note misurazione">
-                        <Textarea
-                          placeholder="Es. condizioni del check, orario, ciclo, ritenzione, percezione visiva, indicazioni per il prossimo controllo..."
-                          value={measurementForm.notes}
-                          onChange={(event) =>
-                            setMeasurementForm({
-                              ...measurementForm,
-                              notes: event.target.value
-                            })
-                          }
-                        />
-                      </Label>
-
-                      <Button type="submit" className="w-full bg-[#07111f] text-white">
-                        <Save size={16} className="mr-2" />
-                        Salva misurazione
-                      </Button>
-                    </form>
-                  )}
+              <div className="space-y-4">
+                <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div><h3 className="text-base font-black">Visite e antropometria</h3><p className="mt-1 text-xs font-semibold text-slate-500">Per aggiungere misure, carica lo storico Excel nella sezione Visite.</p></div>
+                  <Button onClick={() => {setActiveTab("clients");setClientPanel("visits");}} disabled={!selectedClient?.id} className="bg-[#07111f] text-white">Apri Visite</Button>
                 </Card>
 
                 <Card className="overflow-hidden">
@@ -17343,7 +17055,7 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                     {measurements.length === 0 && (
                       <Empty
                         title="Nessuna misurazione"
-                        text="Inserisci la prima misurazione del cliente selezionato."
+                        text="Per consultare o importare lo storico Excel, apri Clienti → Visite."
                       />
                     )}
                   </div>
