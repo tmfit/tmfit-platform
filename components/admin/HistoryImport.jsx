@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {FileSpreadsheet,CheckCircle2,AlertCircle} from "lucide-react";
+import {FileSpreadsheet,CheckCircle2,AlertCircle,ChevronDown} from "lucide-react";
+import AnthroVisitStudio from "./AnthroVisitStudio";
 
 const FIELDS=[
  ["Peso","weight_kg"],["Petto","chest_cm"],["Spalle","shoulders_cm"],["Braccio","right_arm_cm"],
@@ -99,8 +100,15 @@ export default function HistoryImport({client,professionalId,supabase,loadExcel}
    setConfirmed(false);await refresh();
   }catch(e){setError(e.code==="23505"?"Una visita è già presente. Nessun dato sovrascritto; ricarica l'archivio.":"Importazione non riuscita. Nessun dato è stato sovrascritto.");await refresh();}finally{if(mounted.current)setBusy(false);}
  }
- return <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-  <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-teal-100 text-teal-800"><FileSpreadsheet size={22}/></span><div className="min-w-0 flex-1"><h2 className="text-xl font-black text-slate-950">Importa storico dati Excel</h2><p className="mt-1 text-sm font-semibold text-slate-500">{clientName} · {existing===null?"Archivio da verificare":existing.length+" visite importate"}</p></div></div>
+ return <div className="space-y-4">
+  <AnthroVisitStudio client={client} professionalId={professionalId} supabase={supabase} existing={existing} refresh={refresh} archiveError={error}/>
+  <details className="rounded-3xl border border-slate-200 bg-white shadow-sm">
+  <summary className="flex cursor-pointer list-none items-center gap-3 p-5">
+   <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-teal-100 text-teal-800"><FileSpreadsheet size={22}/></span>
+   <div className="min-w-0 flex-1"><h2 className="text-lg font-black text-slate-950">Importa storico dati Excel</h2><p className="mt-1 text-sm font-semibold text-slate-500">{existing===null?"Archivio da verificare":existing.length+" visite in archivio"}</p></div>
+   <ChevronDown size={20} className="shrink-0 text-slate-500"/>
+  </summary>
+  <section className="space-y-4 border-t border-slate-100 p-5">
   <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={pick} className="rounded-2xl bg-[#07111f] px-4 py-3 text-sm font-black text-white disabled:opacity-50">Seleziona file Excel</button><button type="button" disabled={busy} onClick={()=>input.current?.click()} className="rounded-2xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700">Selezione alternativa</button><input ref={input} type="file" accept=".xlsx" className="hidden" onChange={e=>{const f=e.target.files?.[0];e.target.value="";void read(f)}}/></div>
   {fileName&&<p className="break-all text-xs font-semibold text-slate-500">{fileName}</p>}
   {busy&&<p role="status" className="text-sm font-bold text-teal-700">Elaborazione…</p>}
@@ -116,5 +124,5 @@ export default function HistoryImport({client,professionalId,supabase,loadExcel}
     <button type="button" onClick={save} disabled={!confirmed||busy||!nameMatch||!fresh.length||existing===null||!!parsed.issues.length||!!conflicts.length} className="w-full rounded-2xl bg-teal-300 p-3 text-sm font-black text-slate-950 disabled:opacity-40">Importa {fresh.length} visite</button>
     <p className="text-xs text-slate-500">Solo Admin. I dati non saranno pubblicati nell'app cliente. Il file Excel locale non viene modificato durante l'importazione.</p>
   </div>}
- </section>;
+ </section></details></div>;
 }
