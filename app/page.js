@@ -10644,13 +10644,95 @@ export default function Home() {
     </Card>
   </div>;
 }
+function ManualSupplementProtocol({clientId, professionalId}) {
+  const [items, setItems] = useState([]);
+  const [name, setName] = useState("");
+  const [timing, setTiming] = useState("");
+  const [editing, setEditing] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const scope = (query) => query.eq("client_id", Number(clientId)).eq("professional_id", professionalId);
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const {data, error} = await scope(supabase.from("client_supplement_assignments").select("*")).order("created_at", {ascending:false});
+        if (error) throw error;
+        if (!cancelled) setItems(data || []);
+      } catch (e) { if (!cancelled) setError(e.message || "Caricamento non riuscito."); }
+      finally { if (!cancelled) setLoading(false); }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, [clientId, professionalId]);
+  function reset() { setName(""); setTiming(""); setEditing(""); }
+  async function save(event) {
+    event.preventDefault();
+    if (busy || loading || !name.trim() || !timing.trim()) return;
+    setBusy(true); setError("");
+    try {
+      const values = { supplement_name: name.trim(), timing: timing.trim(), client_instruction: timing.trim(), updated_at: new Date().toISOString() };
+      const request = editing
+        ? scope(supabase.from("client_supplement_assignments").update(values)).eq("id", editing)
+        : supabase.from("client_supplement_assignments").insert({...values, client_id:Number(clientId), professional_id:professionalId, status:"active", start_date:today(), reminder_enabled:false});
+      const {data, error} = await request.select("*").single();
+      if (error) throw error;
+      setItems(current => editing ? current.map(item => item.id === data.id ? data : item) : [data, ...current]);
+      reset();
+    } catch (e) { setError(e.message || "Salvataggio non riuscito."); }
+    finally { setBusy(false); }
+  }
+  async function changeStatus(item, status) {
+    if (busy || loading) return;
+    if (status === "removed" && !window.confirm("Rimuovere " + item.supplement_name + " dal protocollo? Rimarrà nello storico.")) return;
+    setBusy(true); setError("");
+    try {
+      const {data,error} = await scope(supabase.from("client_supplement_assignments").update({status,updated_at:new Date().toISOString()})).eq("id",item.id).select("*").single();
+      if (error) throw error;
+      setItems(current => current.map(existing => existing.id === data.id ? data : existing));
+      if (editing === item.id) reset();
+    } catch (e) { setError(e.message || "Aggiornamento non riuscito."); }
+    finally { setBusy(false); }
+  }
+  return (
+    <Card className="overflow-hidden">
+      <div className="border-b border-slate-200 bg-white px-5 py-4">
+        <h3 className="text-xl font-black text-slate-950">Integrazione</h3>
+      </div>
+      <form onSubmit={save} className="space-y-3 p-5">
+        <Label title="Integratore"><Input value={name} onChange={event => setName(event.target.value)} placeholder="Nome integratore (eventuale quantità)" required disabled={busy}/></Label>
+        <Label title="Quando assumerlo"><Input value={timing} onChange={event => setTiming(event.target.value)} placeholder="Modalità e momento di assunzione" required disabled={busy}/></Label>
+        <div className="flex gap-2">
+          <Button type="submit" disabled={busy || loading || !name.trim() || !timing.trim()} className="flex-1 bg-[#07111f] text-white">{busy ? "Salvataggio..." : editing ? "Salva modifica" : "Aggiungi integratore"}</Button>
+          {editing && <Button type="button" disabled={busy} onClick={reset} className="bg-slate-100 text-slate-700">Annulla</Button>}
+        </div>
+        {error && <p role="alert" className="text-sm font-bold text-red-700">{error}</p>}
+      </form>
+      <div className="space-y-2 border-t border-slate-200 p-5">
+        {loading && <p className="text-sm font-semibold text-slate-500">Caricamento...</p>}
+        {!loading && !items.some(item => item.status !== "removed") && <p className="text-sm font-semibold text-slate-500">Nessun integratore assegnato.</p>}
+        {items.filter(item => item.status !== "removed").map(item => (
+          <div key={item.id} className="rounded-2xl border border-slate-200 p-3">
+            <p className="font-black text-slate-950 break-words">{item.supplement_name}</p>
+            <p className="mt-1 whitespace-pre-line break-words text-sm font-semibold text-slate-600">{item.client_instruction || item.timing || "—"}</p>
+            {item.status !== "active" && <p className="mt-1 text-xs font-bold text-amber-700">Sospeso</p>}
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button type="button" disabled={busy} onClick={() => {setEditing(item.id);setName(item.supplement_name || "");setTiming(item.client_instruction || item.timing || "");}} className="bg-slate-100 px-3 py-2 text-xs text-slate-700">Modifica</Button>
+              <Button type="button" disabled={busy} onClick={() => changeStatus(item,item.status === "active" ? "paused" : "active")} className="bg-slate-100 px-3 py-2 text-xs text-slate-700">{item.status === "active" ? "Sospendi" : "Riattiva"}</Button>
+              <Button type="button" disabled={busy} onClick={() => changeStatus(item,"removed")} className="bg-slate-100 px-3 py-2 text-xs text-slate-700">Rimuovi</Button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+
 function ProfessionalDashboard({ session, userProfile, onLogout }) {
-  const [desktopReportAllowed,setDesktopReportAllowed]=useState(false);
-  const [desktopReportViewport,setDesktopReportViewport]=useState(false);
-  useEffect(()=>{const media=window.matchMedia("(min-width: 768px)");const update=()=>setDesktopReportViewport(media.matches);update();media.addEventListener("change",update);return()=>media.removeEventListener("change",update);},[]);
-  useEffect(()=>{let cancelled=false;setDesktopReportAllowed(false);if(!desktopReportViewport||!session.access_token)return;fetch("/api/coach-workouts/matteo?admin_access=1",{cache:"no-store",headers:{Authorization:"Bearer "+session.access_token}}).then(async r=>r.ok&&Boolean((await r.json()).allowed)).then(allowed=>{if(!cancelled)setDesktopReportAllowed(Boolean(allowed));}).catch(()=>{});return()=>{cancelled=true;};},[desktopReportViewport,session.access_token]);
-  const [activeTab, setActiveTab] = usePersistedState("tmfit_pro_tab", "dashboard");
-  useEffect(()=>{if(activeTab==="coach_reports"&&!window.matchMedia("(min-width: 768px)").matches)setActiveTab("dashboard");},[activeTab,desktopReportViewport]);
+  const [activeTab, setActiveTab] = usePersistedState("tmfit_pro_tab", "clients");
+  useEffect(() => { if (!["clients", "programs", "update", "diets"].includes(activeTab)) setActiveTab("clients"); }, [activeTab]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = usePersistedState(
     "tmfit_selected_client",
@@ -10660,6 +10742,7 @@ function ProfessionalDashboard({ session, userProfile, onLogout }) {
     "tmfit_clients_panel",
     "overview"
   );
+  useEffect(() => { if (clientPanel === "integration") setClientPanel("overview"); }, [clientPanel]);
   const [programPanel, setProgramPanel] = usePersistedState(
     "tmfit_programs_panel",
     "builder"
@@ -10926,13 +11009,10 @@ const [savingPrivateNote, setSavingPrivateNote] = useState(false);
   }, [exerciseMedia]);
 
   const professionalTabs = [
-    { id: "dashboard", label: "Centro operativo", icon: <Activity size={17} /> },
-    ...(desktopReportAllowed&&desktopReportViewport?[{id:"coach_reports",label:"REPORT UTENTI",icon:<ClipboardCheck size={17}/>}]:[]),
     { id: "clients", label: "Clienti", icon: <Users size={17} /> },
     { id: "programs", label: "Programmi", icon: <Dumbbell size={17} /> },
     { id: "update", label: "Update", icon: <ClipboardCheck size={17} /> },
-    { id: "diets", label: "Nutrizione", icon: <FileText size={17} /> },
-    { id: "posts", label: "Bacheca", icon: <Megaphone size={17} /> }
+    { id: "diets", label: "Nutrizione", icon: <FileText size={17} /> }
   ];
 
   useEffect(() => {
@@ -14691,7 +14771,6 @@ function formatWorkoutNoticeDuration(value) {
 const builderStats = getBuilderStats();
 const builderQuality = getBuilderQualityReport();
 const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
-  if(activeTab==="coach_reports"&&desktopReportAllowed&&desktopReportViewport)return <CoachMobile database={supabase} session={session} userProfile={userProfile} desktop onBack={()=>setActiveTab("dashboard")}/>;
   return (
   <div className="min-h-screen bg-[#f5f7fb] text-slate-950">
   <header className="sticky top-0 z-30 bg-[#07111f] px-4 py-4 text-white shadow-xl md:relative md:px-6 md:py-5">
@@ -14938,10 +15017,9 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-4">
+                <div className="grid grid-cols-3 gap-2 p-3">
                   {[
-                    { id: "overview", label: "Panoramica", helper: "Stato e azioni" },
-                    { id: "integration", label: "Integrazione", helper: "Protocollo cliente" },
+                    { id: "overview", label: "Panoramica", helper: "Stato cliente" },
                     { id: "new", label: "Nuovo", helper: "Crea accesso" },
                     { id: "notes", label: "Note", helper: "Solo coach" }
                   ].map((item) => (
@@ -17328,30 +17406,6 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                 </div>
               </Card>
 
-              <TmfitPdfComposer
-                client={selectedClient}
-                supabase={supabase}
-                professionalId={session?.user?.id}
-                supplements={clientSupplements}
-                latestMeasurement={measurements[0] || null}
-                onGeneratedFile={(file, settings) => {
-                  setDietFile(file);
-                  setDietForm((current) => ({
-                    ...current,
-                    title: `PAP ${fullName(selectedClient)}`,
-                    diet_type: "daily_pdf",
-                    calorie_target: settings?.calorie_target || "",
-                    summary: [
-                      settings?.meals_count ? `${settings.meals_count} pasti` : "",
-                      settings?.objective || ""
-                    ]
-                      .filter(Boolean)
-                      .join(" · "),
-                    notes: "PDF completo generato dal compositore TMFIT."
-                  }));
-                }}
-              />
-
               <div className="grid gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
                 <Card className="overflow-hidden">
                   <div className="border-b border-slate-200 bg-white px-5 py-4">
@@ -17362,7 +17416,7 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                       PDF finale del cliente
                     </h3>
                     <p className="mt-1 text-sm font-semibold leading-6 text-slate-500">
-                      Dopo “Genera PDF completo” il file viene già selezionato qui. Puoi caricarlo come bozza e pubblicarlo nell’app solo quando vuoi. In alternativa puoi scegliere manualmente un PDF già pronto.
+                      Seleziona il PDF del piano alimentare e caricalo come bozza. Potrai pubblicarlo nell'app quando vuoi.
                     </p>
                   </div>
 
@@ -17388,78 +17442,16 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
 
                     <div className="grid gap-3 md:grid-cols-2">
                       <Label title="Formato dieta">
-                        <Select
-                          value={dietForm.diet_type}
-                          onChange={(event) =>
-                            setDietForm({
-                              ...dietForm,
-                              diet_type: event.target.value
-                            })
-                          }
-                        >
+                        <Select value={dietForm.diet_type} onChange={(event) => setDietForm((current) => ({...current, diet_type: event.target.value}))}>
                           {DIET_TYPE_OPTIONS.filter((item) => item.value !== "file").map((item) => (
-                            <option key={item.value} value={item.value}>
-                              {item.label}
-                            </option>
+                            <option key={item.value} value={item.value}>{item.label}</option>
                           ))}
                         </Select>
-
                       </Label>
-
-                      <Label title="Target kcal / nota calorie">
-                        <Input
-                          placeholder="Es. 2200 ON / 1950 OFF"
-                          value={dietForm.calorie_target}
-                          onChange={(event) =>
-                            setDietForm({
-                              ...dietForm,
-                              calorie_target: event.target.value
-                            })
-                          }
-                        />
+                      <Label title="Data di inizio">
+                        <Input type="date" value={dietForm.start_date} onChange={(event) => setDietForm((current) => ({...current, start_date: event.target.value}))}/>
                       </Label>
                     </div>
-
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <Label title="Data inizio">
-                        <Input
-                          type="date"
-                          value={dietForm.start_date}
-                          onChange={(event) =>
-                            setDietForm({
-                              ...dietForm,
-                              start_date: event.target.value
-                            })
-                          }
-                        />
-                      </Label>
-
-                      <Label title="Data fine">
-                        <Input
-                          type="date"
-                          value={dietForm.end_date}
-                          onChange={(event) =>
-                            setDietForm({
-                              ...dietForm,
-                              end_date: event.target.value
-                            })
-                          }
-                        />
-                      </Label>
-                    </div>
-
-                    <Label title="Riepilogo visibile in app">
-                      <Textarea
-                        placeholder="Es. 4 pasti giornalieri, ricomposizione corporea, pasto libero 1 volta a settimana."
-                        value={dietForm.summary}
-                        onChange={(event) =>
-                          setDietForm({
-                            ...dietForm,
-                            summary: event.target.value
-                          })
-                        }
-                      />
-                    </Label>
 
                     <Label title="PDF dieta">
                       <input
@@ -17485,18 +17477,6 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                     )}
 
 
-                    <Label title="Note coach">
-                      <Textarea
-                        placeholder="Indicazioni aggiuntive, integrazione, sostituzioni o messaggi per il cliente."
-                        value={dietForm.notes}
-                        onChange={(event) =>
-                          setDietForm({
-                            ...dietForm,
-                            notes: event.target.value
-                          })
-                        }
-                      />
-                    </Label>
 
                     <Button
                       type="submit"
@@ -17508,8 +17488,13 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                     </Button>
                   </form>
                 </Card>
+                <div className="xl:col-start-1 xl:row-start-2">
+                  {selectedClient?.id && String(selectedClient.professional_id) === String(session.user.id) && (
+                    <ManualSupplementProtocol key={session.user.id + ":" + selectedClient.id} clientId={selectedClient.id} professionalId={session.user.id} />
+                  )}
+                </div>
 
-                <div className="space-y-5">
+                <div className="space-y-5 xl:col-start-2 xl:row-start-1 xl:row-span-2">
                   <Card className="overflow-hidden">
                     <div className="border-b border-slate-200 bg-white px-5 py-4">
                       <p className="text-[11px] font-black uppercase tracking-[0.25em] text-teal-700">
@@ -19564,95 +19549,7 @@ function CoachClientSnapshot({
         </div>
       </Card>
 
-      <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
-        <Card className="p-5">
-          <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-            <div>
-              <h3 className="text-xl font-black">Azioni rapide</h3>
-              <p className="text-sm font-semibold text-slate-500">
-                Le azioni principali del cliente in un solo punto.
-              </p>
-            </div>
-
-            <Pill className="bg-slate-100 text-slate-700">
-              {activePlans.length > 0 ? "Percorso avviato" : "Setup da completare"}
-            </Pill>
-          </div>
-
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            <button
-              type="button"
-              onClick={onCreateProgram}
-              className="rounded-3xl border border-slate-200 bg-white p-4 text-left transition hover:border-teal-300 hover:bg-teal-50"
-            >
-              <Dumbbell size={20} className="text-teal-600" />
-              <p className="mt-3 font-black">Crea programma</p>
-              <p className="mt-1 text-xs font-bold text-slate-500">
-                Apri builder scheda.
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenDiets}
-              className="rounded-3xl border border-slate-200 bg-white p-4 text-left transition hover:border-teal-300 hover:bg-teal-50"
-            >
-              <FileText size={20} className="text-teal-600" />
-              <p className="mt-3 font-black">Piano PDF</p>
-              <p className="mt-1 text-xs font-bold text-slate-500">
-                Apri il compositore nutrizione.
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenMeasurements}
-              className="rounded-3xl border border-slate-200 bg-white p-4 text-left transition hover:border-teal-300 hover:bg-teal-50"
-            >
-              <Scale size={20} className="text-teal-600" />
-              <p className="mt-3 font-black">Registra update</p>
-              <p className="mt-1 text-xs font-bold text-slate-500">
-                Misure, foto e andamento.
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenMonitor}
-              className="rounded-3xl border border-slate-200 bg-white p-4 text-left transition hover:border-teal-300 hover:bg-teal-50"
-            >
-              <ClipboardCheck size={20} className="text-teal-600" />
-              <p className="mt-3 font-black">Apri update</p>
-              <p className="mt-1 text-xs font-bold text-slate-500">
-                Check-in, progressi e feedback.
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={onAddNote}
-              className="rounded-3xl border border-slate-200 bg-white p-4 text-left transition hover:border-teal-300 hover:bg-teal-50"
-            >
-              <Plus size={20} className="text-teal-600" />
-              <p className="mt-3 font-black">Aggiungi nota</p>
-              <p className="mt-1 text-xs font-bold text-slate-500">
-                Promemoria privato coach.
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={onCreateClient}
-              className="rounded-3xl border border-slate-200 bg-white p-4 text-left transition hover:border-teal-300 hover:bg-teal-50"
-            >
-              <UserPlus size={20} className="text-teal-600" />
-              <p className="mt-3 font-black">Nuovo cliente</p>
-              <p className="mt-1 text-xs font-bold text-slate-500">
-                Crea un altro profilo.
-              </p>
-            </button>
-          </div>
-        </Card>
+      <div className="grid gap-5">
 
         <Card className="p-5">
           <div className="mb-4 flex items-start justify-between gap-3">
