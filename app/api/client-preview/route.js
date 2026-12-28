@@ -8,16 +8,29 @@ async function allRows(make){const rows=[];for(let from=0;;from+=500){const {dat
 export async function GET(req){
  try{
   const {NEXT_PUBLIC_SUPABASE_URL:url,NEXT_PUBLIC_SUPABASE_ANON_KEY:anon,SUPABASE_SERVICE_ROLE_KEY:service}=process.env;
-  if(!url||!anon||!service)return reply({error:"Servizio non disponibile"},503);
+  if(!url||!anon)return reply({error:"Servizio non disponibile"},503);
   const token=req.headers.get("authorization")?.match(/^Bearer\s+([^\s]+)$/i)?.[1];
   if(!token)return reply({error:"Accesso richiesto"},401);
   const config={auth:{persistSession:false,autoRefreshToken:false}};
-  const auth=createClient(url,anon,config),db=createClient(url,service,config);
+  const auth=createClient(url,anon,config);
   const {data,error}=await auth.auth.getUser(token);
   if(error||!data?.user)return reply({error:"Accesso richiesto"},401);
-  const link=await authorizedMatteoCoachSession(db,data.user.id,token);
-  if(!link)return reply({error:"Accesso non autorizzato"},403);
   const mode=req.nextUrl.searchParams.get("mode");
+  if(!["progress","progress-demo","agenda"].includes(mode))return reply({error:"Richiesta non valida"},400);
+  let db,link;
+  if(mode==="progress"){
+   // Use the caller's verified JWT and ordinary row-level security, never the service key.
+   db=createClient(url,anon,{...config,global:{headers:{Authorization:"Bearer "+token}}});
+   const {data:own,error:ownError}=await db.from("clients").select("id").eq("user_id",data.user.id).maybeSingle();
+   if(ownError)throw ownError;
+   if(!own)return reply({exercises:[]});
+   link={clientId:own.id};
+  }else{
+   if(!service)return reply({error:"Servizio non disponibile"},503);
+   db=createClient(url,service,config);
+   link=await authorizedMatteoCoachSession(db,data.user.id,token);
+   if(!link)return reply({error:"Accesso non autorizzato"},403);
+  }
   if(mode==="agenda"){
    const {data:row,error:e}=await db.from("tmfit_agenda_preview").select("appointments,revision,updated_at").eq("client_id",link.clientId).maybeSingle();
    if(e)throw e;
@@ -49,6 +62,6 @@ export async function GET(req){
     if(!old||load>old.load||(load===old.load&&reps>old.reps))group.days.set(date,{date,load,reps});
    }
   }
-  return reply({sessions:sessions.map(s=>({date:s.session_date})),exercises:[...exercises.values()].map(g=>({name:g.name,points:[...g.days.values()].sort((a,b)=>a.date.localeCompare(b.date))})).sort((a,b)=>a.name.localeCompare(b.name,"it")),unnamed,...(demo?{simulated:true,history:[...history.values()].reverse().map(h=>({...h,sets:h.sets.sort((a,b)=>a.order-b.order||a.set-b.set)}))}:{})});
+  return reply({exercises:[...exercises.values()].map(g=>({name:g.name,points:[...g.days.values()].sort((a,b)=>a.date.localeCompare(b.date))})).sort((a,b)=>a.name.localeCompare(b.name,"it")),unnamed,...(demo?{simulated:true,sessions:sessions.map(s=>({date:s.session_date})),history:[...history.values()].reverse().map(h=>({...h,sets:h.sets.sort((a,b)=>a.order-b.order||a.set-b.set)}))}:{})});
  }catch{return reply({error:"Dati temporaneamente non disponibili"},503);}
 }
