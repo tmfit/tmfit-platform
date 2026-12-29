@@ -5,6 +5,14 @@ import {BODY_MODELS} from "./Anthro3DAsset";
 const VERTEX=`
 attribute vec3 aPosition;
 attribute vec3 aNormal;
+attribute vec3 aBackPosition;
+attribute vec3 aBackNormal;
+attribute vec3 aMidPosition;
+attribute vec3 aMidNormal;
+attribute vec3 aRaisedPosition;
+attribute vec3 aRaisedNormal;
+uniform vec3 uPose;
+varying vec3 vWorld;
 uniform vec3 uTarget;
 uniform vec3 uRight;
 uniform vec3 uUp;
@@ -12,9 +20,12 @@ uniform vec3 uForward;
 uniform vec2 uScale;
 varying vec3 vNormal;
 void main(){
- vec3 p=aPosition-uTarget;
+ vec3 position=aPosition+(aBackPosition-aPosition)*uPose.x+(aMidPosition-aPosition)*uPose.y+(aRaisedPosition-aPosition)*uPose.z;
+ vec3 normal=normalize(aNormal+(aBackNormal-aNormal)*uPose.x+(aMidNormal-aNormal)*uPose.y+(aRaisedNormal-aNormal)*uPose.z);
+ vec3 p=position-uTarget;
+ vWorld=position;
  gl_Position=vec4(dot(p,uRight)*uScale.x,dot(p,uUp)*uScale.y,-dot(p,uForward)*0.46,1.0);
- vNormal=vec3(dot(aNormal,uRight),dot(aNormal,uUp),dot(aNormal,uForward));
+ vNormal=vec3(dot(normal,uRight),dot(normal,uUp),dot(normal,uForward));
 }`;
 const FRAGMENT=`
 precision mediump float;
@@ -22,6 +33,10 @@ varying vec3 vNormal;
 uniform vec3 uColor;
 uniform float uAccent;
 uniform float uOpacity;
+varying vec3 vWorld;
+uniform vec3 uMarkA;
+uniform vec3 uMarkB;
+uniform vec2 uMarkAlpha;
 void main(){
  vec3 n=normalize(vNormal);
  vec3 light=normalize(vec3(-0.55,0.78,1.0));
@@ -29,7 +44,11 @@ void main(){
  float fill=max(dot(n,normalize(vec3(0.7,-0.15,0.6))),0.0);
  float rim=pow(1.0-clamp(n.z,0.0,1.0),2.2);
  float spec=pow(max(dot(n,normalize(vec3(-0.25,0.35,1.0))),0.0),25.0);
- vec3 body=uColor*(0.39+0.49*diffuse+0.11*fill)+vec3(0.12,0.16,0.20)*rim+vec3(0.11)*spec;
+ vec3 body=uColor*(0.44+0.45*diffuse+0.10*fill)+vec3(0.08,0.11,0.14)*rim+vec3(0.035)*spec;
+ // Surface decals: a solid red center and feathered circular edge, depth follows the skin.
+ float spotA=(1.0-smoothstep(0.0065,0.025,distance(vWorld,uMarkA)))*uMarkAlpha.x;
+ float spotB=(1.0-smoothstep(0.0065,0.025,distance(vWorld,uMarkB)))*uMarkAlpha.y;
+ body=mix(body,vec3(1.0,0.025,0.065),clamp(max(spotA,spotB),0.0,1.0));
  vec3 accent=uColor*(0.85+0.15*diffuse);
  gl_FragColor=vec4(mix(body,accent,uAccent),uOpacity);
 }`;
@@ -49,6 +68,12 @@ export function decodeBody(data){
  for(let j=0;j<normals.length;j++)normals[j]=(n[j]>127?n[j]-256:n[j])/127;
  for(let j=0;j<indices.length;j++)indices[j]=b.getUint16(j*2,true);
  return {positions,normals,indices};
+}
+export function decodePose(base,data){
+ const positions=base.positions.slice(),normals=base.normals.slice(),ids=bytes(data.changed),p=bytes(data.positions),n=bytes(data.normals);
+ const iv=new DataView(ids.buffer),pv=new DataView(p.buffer);
+ for(let i=0;i<ids.length/2;i++){const j=iv.getUint16(i*2,true)*3;for(let k=0;k<3;k++){positions[j+k]=pv.getInt16((i*3+k)*2,true)/10000;const v=n[i*3+k];normals[j+k]=(v>127?v-256:v)/127}}
+ return {positions,normals};
 }
 export function tubeGeometry(points,radius=.0034){
  const positions=[],normals=[],indices=[],sides=10;
@@ -88,21 +113,19 @@ function createScene(canvas,asset,initialKey,onFailure){
  const gl=canvas.getContext("webgl",{alpha:true,antialias:true,premultipliedAlpha:false,preserveDrawingBuffer:false,powerPreference:"high-performance"});
  if(!gl)throw Error("WebGL non disponibile");
  const p=program(gl);gl.useProgram(p);
- const a={position:gl.getAttribLocation(p,"aPosition"),normal:gl.getAttribLocation(p,"aNormal")};
- const u=Object.fromEntries(["Target","Right","Up","Forward","Scale","Color","Accent","Opacity"].map(k=>[k,gl.getUniformLocation(p,"u"+k)]));
- const body=bufferGeometry(gl,decodeBody(asset)),markers={};
- for(const [key,m] of Object.entries(asset.markers)){
-  // The chest tape passes around the rib cage, underneath the arms, not around the upper arms.
-  const path=key==="chest_cm"?m.points.map(([x,y,z])=>{const radius=Math.hypot(x,z),limit=radius/Math.max(1e-6,Math.hypot(x/.171,z/.135)),scale=Math.min(1,limit/Math.max(radius,1e-6));return [x*scale,y,z*scale]}):m.points;
-  markers[key]={geo:bufferGeometry(gl,path?tubeGeometry(path):pointGeometry(m.point)),color:m.point?[1,.18,.22]:[.30,.98,.85]};
- }
+ const a=Object.fromEntries(["Position","Normal","BackPosition","BackNormal","MidPosition","MidNormal","RaisedPosition","RaisedNormal"].map(k=>[k,gl.getAttribLocation(p,"a"+k)]));
+ const u=Object.fromEntries(["Target","Right","Up","Forward","Scale","Color","Accent","Opacity","Pose","MarkA","MarkB","MarkAlpha"].map(k=>[k,gl.getUniformLocation(p,"u"+k)]));
+ const decoded=decodeBody(asset),body=bufferGeometry(gl,decoded),markers={},poseBuffers={};
+ function makeAttribute(arr){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);return b}
+ for(const name of ["back","mid","raised"]){const d=decodePose(decoded,asset.poses[name]);poseBuffers[name]={p:makeAttribute(d.positions),n:makeAttribute(d.normals)}}
+ for(const [key,m] of Object.entries(asset.markers))if(m.points)markers[key]={geo:bufferGeometry(gl,tubeGeometry(m.points)),color:[.30,.98,.85]};
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0);
- let current={angle:0,zoom:1.04,target:[0,.90,0]},desired={...current,target:[...current.target]},active="",lastMarker="",fadeStart=0,lastTime=0,frame=0,destroyed=false,drag=null;
+ let current={angle:0,zoom:1.04,target:[0,.90,0],back:0,lift:0},desired={...current,target:[...current.target]},active="",lastMarker="",fadeStart=0,lastTime=0,frame=0,destroyed=false,drag=null;
  const motion=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches?0:1;
  function schedule(){if(!frame&&!destroyed)frame=requestAnimationFrame(draw)}
  function setMeasure(key){
   const m=asset.markers[key];if(key===active)return;if(!m&&key!=="")return;
-  lastMarker=active;active=key;fadeStart=performance.now();desired=m?{angle:wrapAngle(current.angle,m.angle*Math.PI/180),zoom:m.zoom,target:m.target.slice()}:{angle:wrapAngle(current.angle,0),zoom:1.04,target:[0,.90,0]};schedule();
+  lastMarker=active;active=key;fadeStart=performance.now();desired=m?{angle:wrapAngle(current.angle,m.angle*Math.PI/180),zoom:m.zoom,target:m.target.slice(),back:m.pose==="back"?1:0,lift:m.pose==="raised"?1:0}:{angle:wrapAngle(current.angle,0),zoom:1.04,target:[0,.90,0],back:0,lift:0};schedule();
  }
  function rotate(delta){desired.angle+=delta;schedule()}
  function zoom(factor){desired.zoom=clamp(desired.zoom*factor,.83,3.0);schedule()}
@@ -112,10 +135,11 @@ function createScene(canvas,asset,initialKey,onFailure){
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   return {w,h};
  }
- function renderGeo(g,color,accent,opacity){
+ function attribute(name,buffer){const index=a[name];gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.enableVertexAttribArray(index);gl.vertexAttribPointer(index,3,gl.FLOAT,false,0,0)}
+ function renderGeo(g,color,accent,opacity,isBody=false){
   gl.uniform3fv(u.Color,color);gl.uniform1f(u.Accent,accent);gl.uniform1f(u.Opacity,opacity);
-  gl.bindBuffer(gl.ARRAY_BUFFER,g.p);gl.enableVertexAttribArray(a.position);gl.vertexAttribPointer(a.position,3,gl.FLOAT,false,0,0);
-  gl.bindBuffer(gl.ARRAY_BUFFER,g.n);gl.enableVertexAttribArray(a.normal);gl.vertexAttribPointer(a.normal,3,gl.FLOAT,false,0,0);
+  attribute("Position",g.p);attribute("Normal",g.n);
+  for(const name of ["back","mid","raised"]){const cap=name[0].toUpperCase()+name.slice(1),v=isBody?poseBuffers[name]:g;attribute(cap+"Position",v.p);attribute(cap+"Normal",v.n)}
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.i);gl.drawElements(gl.TRIANGLES,g.count,gl.UNSIGNED_SHORT,0);
  }
  function draw(now){
@@ -124,17 +148,26 @@ function createScene(canvas,asset,initialKey,onFailure){
   const easing=motion?1-Math.exp(-dt/145):1;
   current.angle+=(desired.angle-current.angle)*easing;current.zoom+=(desired.zoom-current.zoom)*easing;
   current.target=current.target.map((v,i)=>v+(desired.target[i]-v)*easing);
+  current.back+=(desired.back-current.back)*easing;current.lift+=(desired.lift-current.lift)*easing;
   const {w,h}=resize(),pitch=.025,angle=current.angle,forward=[Math.sin(angle)*Math.cos(pitch),Math.sin(pitch),Math.cos(angle)*Math.cos(pitch)],right=[Math.cos(angle),0,-Math.sin(angle)],up=cross(forward,right);
   const halfHeight=1.02/current.zoom,halfWidth=halfHeight*w/h;
   gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);
   gl.uniform3fv(u.Target,current.target);gl.uniform3fv(u.Right,right);gl.uniform3fv(u.Up,up);gl.uniform3fv(u.Forward,forward);gl.uniform2f(u.Scale,1/halfWidth,1/halfHeight);
-  gl.depthMask(true);renderGeo(body,[.73,.80,.85],0,1);
-  // Marker depth test remains enabled: the body hides the rear half of each real 3D band.
-  gl.depthMask(false);const fade=motion?clamp((now-fadeStart)/380,0,1):1,alpha=fade*fade*(3-2*fade);
-  if(lastMarker&&alpha<1&&markers[lastMarker])renderGeo(markers[lastMarker].geo,markers[lastMarker].color,1,1-alpha);
-  if(active&&markers[active])renderGeo(markers[active].geo,markers[active].color,1,alpha);
+  const fade=motion?clamp((now-fadeStart)/480,0,1):1,alpha=fade*fade*(3-2*fade);
+  const old=asset.markers[lastMarker],next=asset.markers[active];
+  gl.uniform3fv(u.MarkA,old?.point||[0,99,0]);gl.uniform3fv(u.MarkB,next?.point||[0,99,0]);
+  gl.uniform2f(u.MarkAlpha,old?.point?1-alpha:0,next?.point?alpha:0);
+  // A continuous three-sample arc avoids shrinking the arm during the lift.
+  const t=current.lift,mid=4*t*(1-t),raised=t*(2*t-1);
+  gl.uniform3f(u.Pose,current.back*(1-t),mid,raised);
+  gl.depthMask(true);renderGeo(body,[.76,.81,.85],0,1,true);
+  gl.uniform3f(u.Pose,0,0,0);gl.uniform2f(u.MarkAlpha,0,0);
+  // Depth-tested circumference bands are only shown on the neutral mannequin.
+  gl.depthMask(false);const neutral=clamp(1-Math.max(current.back,current.lift)*2,0,1);
+  if(lastMarker&&alpha<1&&markers[lastMarker])renderGeo(markers[lastMarker].geo,markers[lastMarker].color,1,(1-alpha)*neutral);
+  if(active&&markers[active])renderGeo(markers[active].geo,markers[active].color,1,alpha*neutral);
   gl.depthMask(true);
-  if(Math.abs(desired.angle-current.angle)>.0005||Math.abs(desired.zoom-current.zoom)>.001||Math.hypot(...sub(desired.target,current.target))>.0005||alpha<1)schedule();else lastTime=0;
+  if(Math.abs(desired.angle-current.angle)>.0005||Math.abs(desired.zoom-current.zoom)>.001||Math.hypot(...sub(desired.target,current.target))>.0005||Math.abs(desired.back-current.back)>.001||Math.abs(desired.lift-current.lift)>.001||alpha<1)schedule();else lastTime=0;
  }
  function down(e){if(e.button!==0&&e.button!==2)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,moved:false,button:e.button};canvas.setPointerCapture?.(e.pointerId);canvas.style.cursor="grabbing"}
  function move(e){if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.last;if(Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)>5)drag.moved=true;if(drag.moved)rotate(-dx*.008);drag.last=e.clientX}
@@ -147,7 +180,7 @@ function createScene(canvas,asset,initialKey,onFailure){
  const ro=typeof ResizeObserver!=="undefined"?new ResizeObserver(schedule):null;ro?.observe(canvas);
  canvas.addEventListener("pointerdown",down);canvas.addEventListener("pointermove",move);canvas.addEventListener("pointerup",up);canvas.addEventListener("pointercancel",cancel);canvas.addEventListener("wheel",wheel,{passive:false});canvas.addEventListener("contextmenu",context);canvas.addEventListener("keydown",key);canvas.addEventListener("webglcontextlost",lost);
  setMeasure(initialKey);schedule();
- return {setMeasure,dispose(){destroyed=true;if(frame)cancelAnimationFrame(frame);ro?.disconnect();canvas.removeEventListener("pointerdown",down);canvas.removeEventListener("pointermove",move);canvas.removeEventListener("pointerup",up);canvas.removeEventListener("pointercancel",cancel);canvas.removeEventListener("wheel",wheel);canvas.removeEventListener("contextmenu",context);canvas.removeEventListener("keydown",key);canvas.removeEventListener("webglcontextlost",lost);for(const g of [body,...Object.values(markers).map(m=>m.geo)]){gl.deleteBuffer(g.p);gl.deleteBuffer(g.n);gl.deleteBuffer(g.i)}gl.deleteProgram(p)}};
+ return {setMeasure,dispose(){destroyed=true;if(frame)cancelAnimationFrame(frame);ro?.disconnect();canvas.removeEventListener("pointerdown",down);canvas.removeEventListener("pointermove",move);canvas.removeEventListener("pointerup",up);canvas.removeEventListener("pointercancel",cancel);canvas.removeEventListener("wheel",wheel);canvas.removeEventListener("contextmenu",context);canvas.removeEventListener("keydown",key);canvas.removeEventListener("webglcontextlost",lost);for(const g of [body,...Object.values(markers).map(m=>m.geo)]){gl.deleteBuffer(g.p);gl.deleteBuffer(g.n);gl.deleteBuffer(g.i)}for(const v of Object.values(poseBuffers)){gl.deleteBuffer(v.p);gl.deleteBuffer(v.n)}gl.deleteProgram(p)}};
 }
 
 export default function AnthroModel3D({sex,metricKey}){
