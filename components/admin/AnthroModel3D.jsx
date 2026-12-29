@@ -91,7 +91,11 @@ function createScene(canvas,asset,initialKey,onFailure){
  const a={position:gl.getAttribLocation(p,"aPosition"),normal:gl.getAttribLocation(p,"aNormal")};
  const u=Object.fromEntries(["Target","Right","Up","Forward","Scale","Color","Accent","Opacity"].map(k=>[k,gl.getUniformLocation(p,"u"+k)]));
  const body=bufferGeometry(gl,decodeBody(asset)),markers={};
- for(const [key,m] of Object.entries(asset.markers))markers[key]={geo:bufferGeometry(gl,m.points?tubeGeometry(m.points):pointGeometry(m.point)),color:m.point?[1,.18,.22]:[.30,.98,.85]};
+ for(const [key,m] of Object.entries(asset.markers)){
+  // The chest tape passes around the rib cage, underneath the arms, not around the upper arms.
+  const path=key==="chest_cm"?m.points.map(([x,y,z])=>{const radius=Math.hypot(x,z),limit=radius/Math.max(1e-6,Math.hypot(x/.171,z/.135)),scale=Math.min(1,limit/Math.max(radius,1e-6));return [x*scale,y,z*scale]}):m.points;
+  markers[key]={geo:bufferGeometry(gl,path?tubeGeometry(path):pointGeometry(m.point)),color:m.point?[1,.18,.22]:[.30,.98,.85]};
+ }
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0);
  let current={angle:0,zoom:1.04,target:[0,.90,0]},desired={...current,target:[...current.target]},active="",lastMarker="",fadeStart=0,lastTime=0,frame=0,destroyed=false,drag=null;
  const motion=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches?0:1;
