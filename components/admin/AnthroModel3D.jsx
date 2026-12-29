@@ -175,7 +175,7 @@ function createScene(canvas,asset,initialKey,onFailure){
  function cancel(){drag=null;canvas.style.cursor="grab"}
  function wheel(e){e.preventDefault();zoom(Math.exp(-e.deltaY*.0012))}
  function context(e){e.preventDefault()}
- function key(e){if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();e.stopPropagation();rotate(e.key==="ArrowLeft"?-Math.PI/4:Math.PI/4)}else if(e.key==="+"||e.key==="="||e.key==="-"){e.preventDefault();zoom(e.key==="-"?.87:1.15)}}
+ function key(e){if(e.key==="+"||e.key==="="||e.key==="-"){e.preventDefault();zoom(e.key==="-"?.87:1.15)}}
  function lost(e){e.preventDefault();destroyed=true;if(frame)cancelAnimationFrame(frame);onFailure("Il contesto grafico 3D è stato interrotto. Riapri la presentazione.")}
  const ro=typeof ResizeObserver!=="undefined"?new ResizeObserver(schedule):null;ro?.observe(canvas);
  canvas.addEventListener("pointerdown",down);canvas.addEventListener("pointermove",move);canvas.addEventListener("pointerup",up);canvas.addEventListener("pointercancel",cancel);canvas.addEventListener("wheel",wheel,{passive:false});canvas.addEventListener("contextmenu",context);canvas.addEventListener("keydown",key);canvas.addEventListener("webglcontextlost",lost);
