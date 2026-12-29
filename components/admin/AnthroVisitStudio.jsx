@@ -131,9 +131,19 @@ function Presentation({visits,current,reference,sex,clientName,initialKey,onClos
  const metric=measures[step]||measures[0];
  useEffect(()=>{
   const previous=document.body.style.overflow;document.body.style.overflow="hidden";
-  const key=e=>{if(e.key==="Escape")onClose()};
+  const key=e=>{
+   if(e.key==="Escape"){onClose();return}
+   if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
+   if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+   if(e.target?.matches?.("input,textarea,select,[contenteditable=true]"))return;
+   e.preventDefault();
+   if(e.repeat)return;
+   if(summary){setSummary(false);return}
+   const direction=e.key==="ArrowRight"?1:-1;
+   setStep(previousStep=>Math.max(0,Math.min(measures.length-1,previousStep+direction)));
+  };
   window.addEventListener("keydown",key);return()=>{document.body.style.overflow=previous;window.removeEventListener("keydown",key)};
- },[onClose]);
+ },[onClose,measures.length,summary]);
  const history=visits.filter(v=>v.measurement_date<=current.measurement_date);
  return <div role="dialog" aria-modal="true" aria-label="Presentazione misurazioni" style={{position:"fixed",inset:0,zIndex:10000,background:"#07111f",color:"#fff",overflowY:"auto"}}>
   <div className="mx-auto max-w-[1900px] px-6 py-4 xl:px-8">
