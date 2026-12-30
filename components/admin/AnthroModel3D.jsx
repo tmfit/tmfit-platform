@@ -193,6 +193,6 @@ export default function AnthroModel3D({sex,metricKey}){
  useEffect(()=>{scene.current?.setMeasure(metricKey)},[metricKey]);
  return <div className="relative min-h-0 min-w-0 overflow-hidden rounded-3xl" style={{height:"100%",minHeight:480,background:"radial-gradient(ellipse at 50% 45%,#1d3344 0%,#101e2b 40%,#09131f 74%)"}}>
   <canvas ref={canvas} tabIndex={0} aria-label="Modello anatomico tridimensionale. Trascina o clicca ai lati per ruotare; usa la rotellina per ingrandire." style={{width:"100%",height:"100%",display:"block",outline:"none",cursor:"grab",touchAction:"none",visibility:error?"hidden":"visible"}}/>
-  {error?<div className="absolute inset-0 flex items-center justify-center p-8 text-center text-sm font-bold text-slate-300">{error}</div>:<div className="pointer-events-none absolute bottom-4 left-0 right-0 text-center text-[11px] font-semibold tracking-wide text-slate-400">Clic ai lati o trascina per ruotare · Rotellina per zoom</div>}
+  {error?<div className="absolute inset-0 flex items-center justify-center p-8 text-center text-sm font-bold text-slate-300">{error}</div>:null}
  </div>
 }
