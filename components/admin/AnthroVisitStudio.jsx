@@ -34,7 +34,7 @@ const MAIN = [
 ];
 const sexOf = value => {
  const s=String(value||"").toLowerCase().trim();
- return /^(f|donna|female|femmina)$/.test(s)?"F":/^(m|uomo|male|maschio)$/.test(s)?"M":"";
+ return /^(f|donna|female|femmina|femminile|woman)$/.test(s)?"F":/^(m|uomo|male|maschio|maschile|man)$/.test(s)?"M":"";
 };
 const numeric = value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))?Number(value):null;
 const fmt=(value,digits=1)=>numeric(value)===null?"—":new Intl.NumberFormat("it-IT",{maximumFractionDigits:digits,minimumFractionDigits:0}).format(Number(value));
@@ -131,9 +131,19 @@ function Presentation({visits,current,reference,sex,clientName,initialKey,onClos
  const metric=measures[step]||measures[0];
  useEffect(()=>{
   const previous=document.body.style.overflow;document.body.style.overflow="hidden";
-  const key=e=>{if(e.key==="Escape")onClose()};
+  const key=e=>{
+   if(e.key==="Escape"){onClose();return}
+   if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
+   if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+   if(e.target?.matches?.("input,textarea,select,[contenteditable=true]"))return;
+   e.preventDefault();
+   if(e.repeat)return;
+   if(summary){setSummary(false);return}
+   const direction=e.key==="ArrowRight"?1:-1;
+   setStep(previousStep=>Math.max(0,Math.min(measures.length-1,previousStep+direction)));
+  };
   window.addEventListener("keydown",key);return()=>{document.body.style.overflow=previous;window.removeEventListener("keydown",key)};
- },[onClose]);
+ },[onClose,measures.length,summary]);
  const history=visits.filter(v=>v.measurement_date<=current.measurement_date);
  return <div role="dialog" aria-modal="true" aria-label="Presentazione misurazioni" style={{position:"fixed",inset:0,zIndex:10000,background:"#07111f",color:"#fff",overflowY:"auto"}}>
   <div className="mx-auto max-w-[1900px] px-6 py-4 xl:px-8">
@@ -172,7 +182,7 @@ export default function AnthroVisitStudio({client,existing,refresh,archiveError}
  const current=visits.find(v=>v.measurement_date===selectedDate)||latest;
  const idx=visits.findIndex(v=>v.measurement_date===current?.measurement_date);
  const reference=idx>0?(compare==="first"?visits[0]:visits[idx-1]):null;
- const sex=sexOf(current?.measurements.source_sex)||sexOf(latest?.measurements.source_sex);
+ const sex=sexOf(current?.measurements.source_sex)||sexOf(latest?.measurements.source_sex)||sexOf(client?.sex)||sexOf(client?.gender)||sexOf(client?.sesso);
  const circumference=CIRC.filter(m=>!m.maleOnly||sex==="M"||(!sex&&numeric(current?.measurements[m.key])!==null));
  const measures=[...circumference,...FOLDS],metric=measures.find(m=>m.key===measureKey)||measures[0],measureIndex=measures.findIndex(m=>m.key===metric.key);
  const clientName=[client.first_name,client.last_name].filter(Boolean).join(" ");

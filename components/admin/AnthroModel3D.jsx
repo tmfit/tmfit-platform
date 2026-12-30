@@ -175,7 +175,7 @@ function createScene(canvas,asset,initialKey,onFailure){
  function cancel(){drag=null;canvas.style.cursor="grab"}
  function wheel(e){e.preventDefault();zoom(Math.exp(-e.deltaY*.0012))}
  function context(e){e.preventDefault()}
- function key(e){if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();e.stopPropagation();rotate(e.key==="ArrowLeft"?-Math.PI/4:Math.PI/4)}else if(e.key==="+"||e.key==="="||e.key==="-"){e.preventDefault();zoom(e.key==="-"?.87:1.15)}}
+ function key(e){if(e.key==="+"||e.key==="="||e.key==="-"){e.preventDefault();zoom(e.key==="-"?.87:1.15)}}
  function lost(e){e.preventDefault();destroyed=true;if(frame)cancelAnimationFrame(frame);onFailure("Il contesto grafico 3D è stato interrotto. Riapri la presentazione.")}
  const ro=typeof ResizeObserver!=="undefined"?new ResizeObserver(schedule):null;ro?.observe(canvas);
  canvas.addEventListener("pointerdown",down);canvas.addEventListener("pointermove",move);canvas.addEventListener("pointerup",up);canvas.addEventListener("pointercancel",cancel);canvas.addEventListener("wheel",wheel,{passive:false});canvas.addEventListener("contextmenu",context);canvas.addEventListener("keydown",key);canvas.addEventListener("webglcontextlost",lost);
@@ -193,6 +193,6 @@ export default function AnthroModel3D({sex,metricKey}){
  useEffect(()=>{scene.current?.setMeasure(metricKey)},[metricKey]);
  return <div className="relative min-h-0 min-w-0 overflow-hidden rounded-3xl" style={{height:"100%",minHeight:480,background:"radial-gradient(ellipse at 50% 45%,#1d3344 0%,#101e2b 40%,#09131f 74%)"}}>
   <canvas ref={canvas} tabIndex={0} aria-label="Modello anatomico tridimensionale. Trascina o clicca ai lati per ruotare; usa la rotellina per ingrandire." style={{width:"100%",height:"100%",display:"block",outline:"none",cursor:"grab",touchAction:"none",visibility:error?"hidden":"visible"}}/>
-  {error?<div className="absolute inset-0 flex items-center justify-center p-8 text-center text-sm font-bold text-slate-300">{error}</div>:<div className="pointer-events-none absolute bottom-4 left-0 right-0 text-center text-[11px] font-semibold tracking-wide text-slate-400">Clic ai lati o trascina per ruotare · Rotellina per zoom</div>}
+  {error?<div className="absolute inset-0 flex items-center justify-center p-8 text-center text-sm font-bold text-slate-300">{error}</div>:null}
  </div>
 }
