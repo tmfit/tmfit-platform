@@ -34,7 +34,7 @@ const MAIN = [
 ];
 const sexOf = value => {
  const s=String(value||"").toLowerCase().trim();
- return /^(f|donna|female|femmina)$/.test(s)?"F":/^(m|uomo|male|maschio)$/.test(s)?"M":"";
+ return /^(f|donna|female|femmina|femminile|woman)$/.test(s)?"F":/^(m|uomo|male|maschio|maschile|man)$/.test(s)?"M":"";
 };
 const numeric = value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))?Number(value):null;
 const fmt=(value,digits=1)=>numeric(value)===null?"—":new Intl.NumberFormat("it-IT",{maximumFractionDigits:digits,minimumFractionDigits:0}).format(Number(value));
@@ -182,7 +182,7 @@ export default function AnthroVisitStudio({client,existing,refresh,archiveError}
  const current=visits.find(v=>v.measurement_date===selectedDate)||latest;
  const idx=visits.findIndex(v=>v.measurement_date===current?.measurement_date);
  const reference=idx>0?(compare==="first"?visits[0]:visits[idx-1]):null;
- const sex=sexOf(current?.measurements.source_sex)||sexOf(latest?.measurements.source_sex);
+ const sex=sexOf(current?.measurements.source_sex)||sexOf(latest?.measurements.source_sex)||sexOf(client?.sex)||sexOf(client?.gender)||sexOf(client?.sesso);
  const circumference=CIRC.filter(m=>!m.maleOnly||sex==="M"||(!sex&&numeric(current?.measurements[m.key])!==null));
  const measures=[...circumference,...FOLDS],metric=measures.find(m=>m.key===measureKey)||measures[0],measureIndex=measures.findIndex(m=>m.key===metric.key);
  const clientName=[client.first_name,client.last_name].filter(Boolean).join(" ");
