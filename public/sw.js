@@ -1,4 +1,4 @@
-const TMFIT_SW_VERSION = "5.8";
+const TMFIT_SW_VERSION = "5.9";
 const WORKOUT_SHELL = "tmfit-workout-shell-v1";
 const shellUrl = new URL("/", self.location.origin).href;
 let preparingShell;
@@ -120,7 +120,7 @@ self.addEventListener("fetch", (event) => {
       const cached = await caches.match(shellUrl, { cacheName: WORKOUT_SHELL }).catch(() => undefined);
       if (!cached) return fetch(request);
       try {
-        const response = await fetchWithDeadline(request, 2_500);
+        const response = await withDeadline(signal => fetch(request, {signal,cache:"no-store"}), 7_000);
         return response.status >= 500 ? cached : response;
       } catch {
         return cached;
