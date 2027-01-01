@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import ClientHomePanel from "../components/client/ClientHomePanel";
 import ClientPreview from "../components/client/ClientPreview";
 import IntegratedAgenda from "../components/agenda/IntegratedAgenda";
+import {agendaClientEnabled} from "../lib/integrated-agenda.mjs";
 import HistoryImport from "../components/admin/HistoryImport";
 import HistoryBulkImport from "../components/admin/HistoryBulkImport";
 import WorkoutCompletionPanel from "../components/client/WorkoutCompletionPanel";
@@ -23125,7 +23126,7 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
   const coachSeen = useRef(null);
   const canOpenMatteoCoach = canSync && online && coachLinked;
   const previewAllowed = canOpenMatteoCoach && coachMobileViewport;
-  const agendaAllowed = previewAllowed || (canSync && online && String(client?.id) === "8" && Boolean(session?.access_token));
+  const agendaAllowed = previewAllowed || (canSync && online && agendaClientEnabled(client?.id) && Boolean(session?.access_token));
   const agendaToken = agendaAllowed ? session.access_token : null;
   useEffect(() => {try {setCompactOfflineEnabled(localStorage.getItem("tmfit_compact_offline_"+userId)==="1");} catch {}},[userId]);
   useEffect(() => {
