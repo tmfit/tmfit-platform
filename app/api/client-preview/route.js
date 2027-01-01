@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { authorizedMatteoCoachSession } from "../../../lib/matteo-coach-access";
-import {agendaPilotClientIds,agendaClientEnabled} from "../../../lib/integrated-agenda.mjs";
+import {readPersonalAgenda} from "../../../lib/integrated-agenda.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const reply=(body,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
@@ -18,6 +18,8 @@ export async function GET(req){
   if(error||!data?.user)return reply({error:"Accesso richiesto"},401);
   const mode=req.nextUrl.searchParams.get("mode");
   if(!["progress","progress-demo","agenda"].includes(mode))return reply({error:"Richiesta non valida"},400);
+  // Compatibility for devices still running a cached version of the app.
+  if(mode==="agenda")return reply(await readPersonalAgenda(createClient(url,anon,{...config,global:{headers:{Authorization:"Bearer "+token}}})));
   let db,link;
   if(mode==="progress"){
    // Use the caller's verified JWT and ordinary row-level security, never the service key.
@@ -29,25 +31,8 @@ export async function GET(req){
   }else{
    if(!service)return reply({error:"Servizio non disponibile"},503);
    db=createClient(url,service,config);
-   if(mode==="agenda"){
-    const {data:pilot,error:pilotError}=await db.from("clients").select("id").in("id",agendaPilotClientIds).eq("user_id",data.user.id).eq("active",true).maybeSingle();
-    if(pilotError)throw pilotError;
-    if(pilot)link={clientId:pilot.id};
-   }
    if(!link)link=await authorizedMatteoCoachSession(db,data.user.id,token);
    if(!link)return reply({error:"Accesso non autorizzato"},403);
-  }
-  if(mode==="agenda"){
-   // Compatibility for the installed pilot app, including old cached shells.
-   if(agendaClientEnabled(link.clientId)){
-    const {data:client,error:ce}=await db.from("clients").select("professional_id").eq("id",link.clientId).eq("user_id",data.user.id).eq("active",true).maybeSingle();
-    if(ce)throw ce;if(!client)return reply({error:"Accesso non autorizzato"},403);
-    const rows=await allRows(()=>db.from("tmfit_integrated_appointments").select("id,appointment_date,start_time,end_time,category").eq("professional_id",client.professional_id).eq("client_id",link.clientId).neq("category",3).order("appointment_date").order("start_time").order("id"));
-    return reply({appointments:rows.map(r=>({id:r.id,date:r.appointment_date,start:r.start_time.slice(0,5),end:r.end_time.slice(0,5),cat:r.category})),connected:true});
-   }
-   const {data:row,error:e}=await db.from("tmfit_agenda_preview").select("appointments,revision,updated_at").eq("client_id",link.clientId).maybeSingle();
-   if(e)throw e;
-   return reply({appointments:row?.appointments||[],connected:Boolean(row&&row.revision>=0),updatedAt:row?.revision>=0?row.updated_at:null});
   }
   const demo=mode==="progress-demo";
   if(mode!=="progress"&&!demo)return reply({error:"Richiesta non valida"},400);
