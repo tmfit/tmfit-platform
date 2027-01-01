@@ -28,7 +28,12 @@ export async function GET(req){
   }else{
    if(!service)return reply({error:"Servizio non disponibile"},503);
    db=createClient(url,service,config);
-   link=await authorizedMatteoCoachSession(db,data.user.id,token);
+   if(mode==="agenda"){
+    const {data:pilot,error:pilotError}=await db.from("clients").select("id").eq("id",8).eq("user_id",data.user.id).eq("active",true).maybeSingle();
+    if(pilotError)throw pilotError;
+    if(pilot)link={clientId:pilot.id};
+   }
+   if(!link)link=await authorizedMatteoCoachSession(db,data.user.id,token);
    if(!link)return reply({error:"Accesso non autorizzato"},403);
   }
   if(mode==="agenda"){

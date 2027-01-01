@@ -24,6 +24,18 @@ export async function POST(req){
    if(!item||typeof item.id!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(item.id)||ids.has(item.id)||!validDate(item.date)||!validTime(item.start)||!validTime(item.end)||item.end<=item.start||![0,1,2].includes(item.cat))return reply({error:"Appuntamento non valido"},400);
    ids.add(item.id);appointments.push({id:item.id,date:item.date,start:item.start,end:item.end,cat:item.cat});
   }
+  // Pilot: only the authorised coach bridge can publish this single test slot.
+  let pilotAppointments=null;
+  if(body.pilotAppointments!==undefined){
+   if(Number(bridge.client_id)!==14||!Array.isArray(body.pilotAppointments)||body.pilotAppointments.length>1)return reply({error:"Test non valido"},400);
+   pilotAppointments=[];
+   for(const item of body.pilotAppointments){
+    if(!item||typeof item.id!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(item.id)||item.date!=="2027-01-05"||item.start!=="11:00"||item.end!=="11:30"||item.cat!==1)return reply({error:"Test non valido"},400);
+    pilotAppointments.push({id:item.id,date:item.date,start:item.start,end:item.end,cat:item.cat});
+   }
+   const {error:pilotError}=await db.from("tmfit_agenda_preview").update({revision:body.revision,appointments:pilotAppointments,updated_at:new Date().toISOString()}).eq("client_id",8).lt("revision",body.revision);
+   if(pilotError)throw pilotError;
+  }
   if(body.revision<=Number(bridge.revision))return reply({ok:true});
   const {error:updateError}=await db.from("tmfit_agenda_preview").update({revision:body.revision,appointments,updated_at:new Date().toISOString()}).eq("client_id",bridge.client_id).eq("secret_hash",hash).lt("revision",body.revision);
   if(updateError)throw updateError;return reply({ok:true});

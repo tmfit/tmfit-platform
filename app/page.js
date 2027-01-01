@@ -23117,7 +23117,8 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
   const coachSeen = useRef(null);
   const canOpenMatteoCoach = canSync && online && coachLinked;
   const previewAllowed = canOpenMatteoCoach && coachMobileViewport;
-  const previewToken = previewAllowed ? session.access_token : null;
+  const agendaAllowed = previewAllowed || (canSync && online && String(client?.id) === "8" && Boolean(session?.access_token));
+  const agendaToken = agendaAllowed ? session.access_token : null;
   useEffect(() => {try {setCompactOfflineEnabled(localStorage.getItem("tmfit_compact_offline_"+userId)==="1");} catch {}},[userId]);
   useEffect(() => {
     let cancelled = false;
@@ -23259,7 +23260,7 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
     if (dietView === "history") setDietView("integration");
   }, [dietView]);
 
-  useEffect(()=>{if(selectedTab==="library_preview"||selectedTab==="checkin_preview"||(!previewAllowed&&selectedTab==="agenda_preview"))setActiveTab("home");},[previewAllowed,selectedTab]);
+  useEffect(()=>{if(selectedTab==="library_preview"||selectedTab==="checkin_preview"||(!agendaAllowed&&selectedTab==="agenda_preview"))setActiveTab("home");},[agendaAllowed,selectedTab]);
 
   const clientTabs = [
     { id: "home", label: "Home", icon: <HomeIcon size={19} /> },
@@ -24182,7 +24183,7 @@ function getExerciseHistory(exercise) {
           </button>
 
           <div className="flex items-center gap-2">
-            {previewAllowed && (
+            {agendaAllowed && (
               <button
                 type="button"
                 onClick={() => {setActiveTab("agenda_preview");setDrawerOpen(false);}}
@@ -24535,7 +24536,7 @@ function getExerciseHistory(exercise) {
         )}
 
         {activeTab === "update" && <ClientPreview key={userId} mode="progress" token={session.access_token} demoAllowed={previewAllowed}/>}
-        {activeTab === "agenda_preview" && previewAllowed && <ClientPreview mode="agenda" token={previewToken}/>}
+        {activeTab === "agenda_preview" && agendaAllowed && <ClientPreview mode="agenda" token={agendaToken}/>}
         {activeTab === "diet" && (
           <div className="space-y-5">
             <DietPdfFullscreenModal
