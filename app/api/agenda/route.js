@@ -1,7 +1,7 @@
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {authorizedMatteoCoachSession} from "../../../lib/matteo-coach-access";
-import {validateAppointment,planImport,nameKey} from "../../../lib/integrated-agenda.mjs";
+import {validateAppointment,planImport,nameKey,agendaPilotClientIds} from "../../../lib/integrated-agenda.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const reply=(body,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
@@ -19,8 +19,8 @@ async function context(req,coach){
  if(error||!data?.user)return null;
  const db=createClient(url,service,config),uid=data.user.id;
  if(!coach){
-  // Pilot only. Do not trust any client ID from the request.
-  const {data:client,error:e}=await db.from("clients").select("id,professional_id").eq("id",8).eq("user_id",uid).eq("active",true).maybeSingle();
+  // Pilot clients only. Derive the client ID from the verified account, never the request.
+  const {data:client,error:e}=await db.from("clients").select("id,professional_id").in("id",agendaPilotClientIds).eq("user_id",uid).eq("active",true).maybeSingle();
   if(e)throw e;return client?{db,owner:client.professional_id,clientId:client.id}:null;
  }
  const {data:pilot,error:e}=await db.from("coach_mobile_links").select("professional_id").eq("client_id",14).eq("enabled",true).maybeSingle();
