@@ -6,7 +6,6 @@ import { createClient } from "@supabase/supabase-js";
 import ClientHomePanel from "../components/client/ClientHomePanel";
 import ClientPreview from "../components/client/ClientPreview";
 import IntegratedAgenda from "../components/agenda/IntegratedAgenda";
-import {agendaClientEnabled} from "../lib/integrated-agenda.mjs";
 import HistoryImport from "../components/admin/HistoryImport";
 import HistoryBulkImport from "../components/admin/HistoryBulkImport";
 import WorkoutCompletionPanel from "../components/client/WorkoutCompletionPanel";
@@ -10448,7 +10447,7 @@ export default function Home() {
       setOfflineAccount((current) => current?.userId === change.userId ? null : current);
     });
     if ("serviceWorker" in navigator && window.isSecureContext) {
-      navigator.serviceWorker.register("/sw.js").catch((error) => {
+      navigator.serviceWorker.register("/sw.js", {updateViaCache:"none"}).then(registration=>registration.update()).catch((error) => {
         console.warn("TMFIT service worker non registrato", error?.message || error);
       });
     }
@@ -23103,7 +23102,7 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
   const userId = session.user.id;
   const localOnly = !online || !canSync;
   const [selectedTab, setActiveTab] = useState("home");
-  const activeTab = localOnly ? "training" : selectedTab;
+  const activeTab = localOnly && selectedTab !== "agenda_preview" ? "training" : selectedTab;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [client, setClient] = useState(() => offlineAccount?.client || null);
   const [plans, setPlans] = useState(() => offlineAccount?.plans || []);
@@ -23126,8 +23125,8 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
   const coachSeen = useRef(null);
   const canOpenMatteoCoach = canSync && online && coachLinked;
   const previewAllowed = canOpenMatteoCoach && coachMobileViewport;
-  const agendaAllowed = previewAllowed || (canSync && online && agendaClientEnabled(client?.id) && Boolean(session?.access_token));
-  const agendaToken = agendaAllowed ? session.access_token : null;
+  // Every client dashboard has an agenda; RLS decides which visits it may read.
+  const agendaToken = canSync && online ? session?.access_token : null;
   useEffect(() => {try {setCompactOfflineEnabled(localStorage.getItem("tmfit_compact_offline_"+userId)==="1");} catch {}},[userId]);
   useEffect(() => {
     let cancelled = false;
@@ -23269,7 +23268,7 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
     if (dietView === "history") setDietView("integration");
   }, [dietView]);
 
-  useEffect(()=>{if(selectedTab==="library_preview"||selectedTab==="checkin_preview"||(!agendaAllowed&&selectedTab==="agenda_preview"))setActiveTab("home");},[agendaAllowed,selectedTab]);
+  useEffect(()=>{if(selectedTab==="library_preview"||selectedTab==="checkin_preview")setActiveTab("home");},[selectedTab]);
 
   const clientTabs = [
     { id: "home", label: "Home", icon: <HomeIcon size={19} /> },
@@ -23279,6 +23278,7 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
   ];
 
   const clientDrawerTabs = [
+    { id: "agenda_preview", label: "Agenda", icon: <CalendarDays size={18} /> },
     { id: "profile", label: "Profilo", icon: <UserRound size={18} /> },
     { id: "notifications", label: "Notifiche", icon: <BellRing size={18} /> },
     ...(canOpenMatteoCoach && coachMobileViewport ? [{
@@ -24192,7 +24192,7 @@ function getExerciseHistory(exercise) {
           </button>
 
           <div className="flex items-center gap-2">
-            {agendaAllowed && (
+            {(
               <button
                 type="button"
                 onClick={() => {setActiveTab("agenda_preview");setDrawerOpen(false);}}
@@ -24545,7 +24545,7 @@ function getExerciseHistory(exercise) {
         )}
 
         {activeTab === "update" && <ClientPreview key={userId} mode="progress" token={session.access_token} demoAllowed={previewAllowed}/>}
-        {activeTab === "agenda_preview" && agendaAllowed && (previewAllowed?<IntegratedAgenda token={agendaToken} onBack={()=>setActiveTab("home")}/>:<ClientPreview mode="agenda" token={agendaToken}/>)}
+        {activeTab === "agenda_preview" && (previewAllowed?<IntegratedAgenda token={agendaToken} onBack={()=>setActiveTab("home")}/>:<ClientPreview key={userId} mode="agenda" token={agendaToken} db={supabase} online={online} onReauthenticate={onReauthenticate}/>)}
         {activeTab === "diet" && (
           <div className="space-y-5">
             <DietPdfFullscreenModal
