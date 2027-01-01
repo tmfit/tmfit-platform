@@ -1,7 +1,7 @@
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {authorizedMatteoCoachSession} from "../../../lib/matteo-coach-access";
-import {validateAppointment,planImport,nameKey,agendaPilotClientIds} from "../../../lib/integrated-agenda.mjs";
+import {validateAppointment,planImport,nameKey,readPersonalAgenda} from "../../../lib/integrated-agenda.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const reply=(body,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
@@ -13,16 +13,12 @@ async function allRows(make){const out=[];for(let i=0;;i+=500){const {data,error
 async function context(req,coach){
  const token=req.headers.get("authorization")?.match(/^Bearer\s+([^\s]+)$/i)?.[1];
  const {NEXT_PUBLIC_SUPABASE_URL:url,NEXT_PUBLIC_SUPABASE_ANON_KEY:anon,SUPABASE_SERVICE_ROLE_KEY:service}=process.env;
- if(!token||!url||!anon||!service)return null;
+ if(!token||!url||!anon||(coach&&!service))return null;
  const config={auth:{persistSession:false,autoRefreshToken:false}};
  const auth=createClient(url,anon,config),{data,error}=await auth.auth.getUser(token);
  if(error||!data?.user)return null;
+ if(!coach)return {db:createClient(url,anon,{...config,global:{headers:{Authorization:"Bearer "+token}}})};
  const db=createClient(url,service,config),uid=data.user.id;
- if(!coach){
-  // Pilot clients only. Derive the client ID from the verified account, never the request.
-  const {data:client,error:e}=await db.from("clients").select("id,professional_id").in("id",agendaPilotClientIds).eq("user_id",uid).eq("active",true).maybeSingle();
-  if(e)throw e;return client?{db,owner:client.professional_id,clientId:client.id}:null;
- }
  const {data:pilot,error:e}=await db.from("coach_mobile_links").select("professional_id").eq("client_id",14).eq("enabled",true).maybeSingle();
  if(e)throw e;if(!pilot)return null;
  const {data:profile,error:p}=await db.from("profiles").select("role").eq("id",uid).maybeSingle();
@@ -40,8 +36,7 @@ export async function GET(req){
   const coach=req.nextUrl.searchParams.get("view")==="coach",ctx=await context(req,coach);
   if(!ctx)return reply({error:"Accesso non autorizzato."},403);
   if(coach)return reply({appointments:await entries(ctx),clients:await clientsFor(ctx),connected:true});
-  const rows=await allRows(()=>ctx.db.from(table).select("id,appointment_date,start_time,end_time,category").eq("professional_id",ctx.owner).eq("client_id",ctx.clientId).neq("category",3).order("appointment_date").order("start_time").order("id"));
-  return reply({appointments:rows.map(r=>({id:r.id,date:r.appointment_date,start:r.start_time.slice(0,5),end:r.end_time.slice(0,5),cat:r.category})),connected:true});
+  return reply(await readPersonalAgenda(ctx.db));
  }catch{return reply({error:"Agenda temporaneamente non disponibile."},503);}
 }
 export async function POST(req){
