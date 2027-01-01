@@ -24544,7 +24544,7 @@ function getExerciseHistory(exercise) {
         )}
 
         {activeTab === "update" && <ClientPreview key={userId} mode="progress" token={session.access_token} demoAllowed={previewAllowed}/>}
-        {activeTab === "agenda_preview" && agendaAllowed && (previewAllowed?<IntegratedAgenda token={agendaToken}/>:<ClientPreview mode="agenda" token={agendaToken}/>)}
+        {activeTab === "agenda_preview" && agendaAllowed && (previewAllowed?<IntegratedAgenda token={agendaToken} onBack={()=>setActiveTab("home")}/>:<ClientPreview mode="agenda" token={agendaToken}/>)}
         {activeTab === "diet" && (
           <div className="space-y-5">
             <DietPdfFullscreenModal
