@@ -1,0 +1,149 @@
+.tmfit-agenda-original *{box-sizing:border-box}.tmfit-agenda-original{margin:0;color:#192f2c;font:16px Arial,sans-serif;--g:#006f5b;--line:#e1e8e6;--p:#e8f6f1}.tmfit-agenda-original button,.tmfit-agenda-original input,.tmfit-agenda-original textarea,.tmfit-agenda-original select{font:inherit;color:inherit}.tmfit-agenda-original button,.tmfit-agenda-original .row,.tmfit-agenda-original header,.tmfit-agenda-original footer,.tmfit-agenda-original .field,.tmfit-agenda-original .seal{display:flex;align-items:center;gap:8px}.tmfit-agenda-original button{background:none;border:none;cursor:pointer;justify-content:center;padding:9px;border-radius:9px;font-size:14px}.tmfit-agenda-original button:hover{background:#edf4f2}.tmfit-agenda-original button:disabled{opacity:.55}.tmfit-agenda-original button svg,.tmfit-agenda-original footer svg,.tmfit-agenda-original .field svg{width:19px;height:19px;flex-shrink:0}.tmfit-agenda-original h1,.tmfit-agenda-original h2,.tmfit-agenda-original h3,.tmfit-agenda-original p{margin:0}.tmfit-agenda-original h2{font-size:26px;letter-spacing:-1px}.tmfit-agenda-original p{line-height:1.55;color:#5e706c;margin:10px 0 24px}.tmfit-agenda-original p[role=alert]{color:#ae3d2c;margin:10px 0;font-size:14px}.tmfit-agenda-original label{display:inline-block;width:100%;font-size:14px;font-weight:600;margin:8px 0}.tmfit-agenda-original input,.tmfit-agenda-original textarea,.tmfit-agenda-original select,.tmfit-agenda-original .field{display:flex;min-width:0;width:100%;background:white;border:1px solid #d5dfdc;border-radius:10px;padding:12px;margin:7px 0 0;font-weight:400;font-size:16px}.tmfit-agenda-original .field{padding:0 12px;color:#627774}.tmfit-agenda-original .field input{margin:0;border:none;color:#162e28;outline:none;padding:15px 4px}.tmfit-agenda-original .field:focus-within{border-color:var(--g)}.tmfit-agenda-original .primary,.tmfit-agenda-original .active,.tmfit-agenda-original .active:hover{background:var(--g);color:white;font-weight:600}.tmfit-agenda-original .primary{padding:13px 18px}.tmfit-agenda-original .primary:hover{background:#005748}.tmfit-agenda-original .login{min-height:100dvh;display:grid;grid-template-columns:49% 1fr}.tmfit-agenda-original .login section{background:radial-gradient(ellipse at 85% 90%,#118575 0%,transparent 55%),linear-gradient(140deg,#062a28,#005244);color:white;position:relative;overflow:hidden;padding:7vw 6vw}.tmfit-agenda-original .logo{font-size:30px;font-weight:1000;font-style:italic;letter-spacing:-2px;display:inline-block;transform:scaleX(1.09);margin-left:4px}.tmfit-agenda-original .logo span{color:var(--g)}.tmfit-agenda-original .login span{color:#7fe4bf}.tmfit-agenda-original .login svg[viewBox="0 0 720 600"]{position:absolute;width:101%;height:62%;bottom:-6%;left:0}.tmfit-agenda-original .headline{position:absolute;top:31%}.tmfit-agenda-original .headline small{letter-spacing:3px;font-weight:bold}.tmfit-agenda-original .headline h1{font-size:8vw;letter-spacing:-.075em;margin-left:-.05em}.tmfit-agenda-original .login form{width:min(380px,80%);margin:auto;padding:34px 0}.tmfit-agenda-original .seal{width:52px;height:52px;justify-content:center;background:var(--p);color:var(--g);border-radius:16px;margin-bottom:25px}.tmfit-agenda-original .login h2{font-size:36px}.tmfit-agenda-original .login .primary{width:100%;margin:20px 0 12px;font-size:16px;height:49px}.tmfit-agenda-original .link{margin:auto;color:var(--g)}
+.tmfit-agenda-original header{height:74px;padding:0 3%;border-bottom:1px solid var(--line)}.tmfit-agenda-original .brand{font-size:19px;letter-spacing:-.6px;border-left:1px solid #cdd9d7;padding-left:19px;margin-left:12px}.tmfit-agenda-original .right,.tmfit-agenda-original .tabs{margin-left:auto}.tmfit-agenda-original .avatar{border-radius:50%;background:#063d36;color:white;width:38px;height:38px;margin-left:12px}.tmfit-agenda-original .workspace{display:flex;height:calc(100dvh - 74px)}.tmfit-agenda-original aside{width:290px;padding:26px 23px;border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:auto;background:#fafcfb}.tmfit-agenda-original .between{justify-content:space-between}.tmfit-agenda-original .mini b,.tmfit-agenda-original .toolbar h2,.tmfit-agenda-original .heads button,.tmfit-agenda-original .strip button{text-transform:capitalize}.tmfit-agenda-original .dates,.tmfit-agenda-original .strip,.tmfit-agenda-original .month{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.tmfit-agenda-original .dates small{margin:16px 0 10px;color:#69807b}.tmfit-agenda-original .dates button{position:relative;padding:0;width:33px;height:33px;margin:1px auto;border-radius:50%}.tmfit-agenda-original i{position:absolute;bottom:2px;left:48%;background:currentColor;width:4px;height:4px;border-radius:50%}.tmfit-agenda-original .muted{color:#9eafab}.tmfit-agenda-original .today,.tmfit-agenda-original .selected{color:var(--g);font-weight:bold}.tmfit-agenda-original .filters{border-top:1px solid var(--line);padding:24px 0;margin-top:22px}.tmfit-agenda-original .filters h3{margin:0 0 14px;font-size:16px}.tmfit-agenda-original .filters button{gap:12px;padding:11px 3px;font-size:15px}.tmfit-agenda-original .filters span{display:grid;place-items:center;width:18px;height:18px;border:2px solid;border-radius:5px;color:white}.tmfit-agenda-original .filters svg{width:14px;height:14px}.tmfit-agenda-original footer{margin-top:auto;color:#59746d;font-size:14px}.tmfit-agenda-original .calendar{flex:1;min-width:0;display:flex;flex-direction:column;padding:0 2.4% 22px}.tmfit-agenda-original .toolbar{margin:24px 0;gap:14px}.tmfit-agenda-original .toolbar h2{cursor:pointer}.tmfit-agenda-original .toolbar .row{gap:0}.tmfit-agenda-original .outline,.tmfit-agenda-original .grid,.tmfit-agenda-original .month{border:1px solid var(--line)}.tmfit-agenda-original .outline{padding:10px 16px}.tmfit-agenda-original .tabs{background:#f0f4f3;padding:4px;border-radius:11px}.tmfit-agenda-original .tabs button{padding:9px 13px}.tmfit-agenda-original .picked{background:white;color:var(--g);font-weight:bold;box-shadow:0 1px 5px #16302a20}.tmfit-agenda-original .long{margin-left:-4px}.tmfit-agenda-original .grid,.tmfit-agenda-original .month{border-radius:14px;overflow:auto;flex:1}.tmfit-agenda-original .heads,.tmfit-agenda-original .columns{display:grid;grid-template-columns:62px repeat(var(--n),minmax(0,1fr))}.tmfit-agenda-original .heads{position:sticky;top:0;background:white;z-index:3;align-items:center;border-bottom:1px solid var(--line);text-align:center}.tmfit-agenda-original .heads small,.tmfit-agenda-original .columns small{color:#69807b}.tmfit-agenda-original .heads button{flex-direction:column;gap:4px;padding:12px 0}.tmfit-agenda-original .heads b,.tmfit-agenda-original .strip b{font-size:21px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%}.tmfit-agenda-original .heads .today b{background:var(--g);color:white}.tmfit-agenda-original .columns small,.tmfit-agenda-original .col>button:not(.event){display:block;height:72px;width:100%;padding:5px 0;text-align:center;border-radius:0}.tmfit-agenda-original .col{position:relative;border-left:1px solid var(--line)}.tmfit-agenda-original .col>button:not(.event){border-bottom:1px solid var(--line);background-image:linear-gradient(transparent 49%,#e6eeec80 50%,transparent 51%)}.tmfit-agenda-original .tint{background:#f5fbf9}.tmfit-agenda-original .now{position:absolute;width:100%;border-top:2px solid #e56953;pointer-events:none}.tmfit-agenda-original .now:before{content:'';position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:#e56953}.tmfit-agenda-original .event{position:absolute;left:2%;width:96%;display:block;border-radius:5px;border-left:3px solid;text-align:left;overflow:hidden;padding:1px 5px;font-size:13px;overflow-wrap:anywhere}.tmfit-agenda-original .event b{display:block;font-size:14px}.tmfit-agenda-original .month{grid-template-rows:40px repeat(6,minmax(70px,1fr))}.tmfit-agenda-original .month b{padding:11px;font-size:14px}.tmfit-agenda-original .month button{display:block;text-align:left;overflow:hidden;border:1px solid #edf2f0;border-radius:0}.tmfit-agenda-original .month button div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-top:4px}.tmfit-agenda-original .month .today{background:var(--p)}.tmfit-agenda-original .strip{display:none}.tmfit-agenda-original .overlay{position:fixed;inset:0;z-index:6;background:#031c1859;display:grid;place-items:center}.tmfit-agenda-original .box{background:white;position:relative;width:min(460px,96vw);max-height:95dvh;overflow:auto;padding:26px;border-radius:20px}.tmfit-agenda-original .box h2{font-size:22px;margin:4px 27px 18px 0}.tmfit-agenda-original .close{position:absolute;right:14px;top:14px}.tmfit-agenda-original .box .mini{margin-top:30px}.tmfit-agenda-original .half{width:48%}.tmfit-agenda-original .half+.half{margin-left:4%}.tmfit-agenda-original .box .primary{margin-left:auto;min-width:115px}.tmfit-agenda-original .result{display:block;text-align:left;width:100%;margin-top:8px;overflow-wrap:anywhere}.tmfit-agenda-original .result b{display:block;margin-bottom:4px}.tmfit-agenda-original .result~.empty{display:none}
+@media(max-width:1180px){.tmfit-agenda-original .long{display:none}.tmfit-agenda-original aside{width:260px;padding:22px 10px}.tmfit-agenda-original .toolbar{gap:6px}.tmfit-agenda-original .toolbar h2{font-size:22px}.tmfit-agenda-original .tabs button{padding:9px}.tmfit-agenda-original .calendar{padding:0 12px 10px}}
+@media(max-width:980px){.tmfit-agenda-original aside{display:none}}
+@media(max-width:760px){.tmfit-agenda-original .login{display:block}.tmfit-agenda-original .login section{height:24dvh;min-height:160px;padding:24px 8%}.tmfit-agenda-original .headline{top:46%}.tmfit-agenda-original .headline h1{font-size:50px}.tmfit-agenda-original .headline small,.tmfit-agenda-original .seal,.tmfit-agenda-original .desktop{display:none}.tmfit-agenda-original .login svg[viewBox="0 0 720 600"]{left:40%;height:100%;width:95%}.tmfit-agenda-original .login form{width:84%}.tmfit-agenda-original .login h2{font-size:29px}.tmfit-agenda-original header{height:60px;padding:0 16px}.tmfit-agenda-original .logo{font-size:24px}.tmfit-agenda-original .avatar{margin-left:0;width:34px;height:34px}.tmfit-agenda-original .brand{font-size:16px;padding-left:12px}.tmfit-agenda-original .workspace{height:calc(100dvh - 60px)}.tmfit-agenda-original .toolbar{flex-wrap:wrap;margin:10px 0}.tmfit-agenda-original .toolbar h2{font-size:20px;margin-right:auto}.tmfit-agenda-original .toolbar .outline{padding:8px}.tmfit-agenda-original .tabs{margin:0;flex:1}.tmfit-agenda-original .tabs button{flex:1;padding:9px 4px;font-size:13px}.tmfit-agenda-original .toolbar .primary{padding:11px 9px;gap:3px}.tmfit-agenda-original .strip{display:grid;margin-bottom:10px}.tmfit-agenda-original .strip button{flex-direction:column;position:relative;gap:0;padding:7px 0;font-size:13px}.tmfit-agenda-original .strip b{font-size:17px;width:30px;height:29px}.tmfit-agenda-original .heads,.tmfit-agenda-original .columns{grid-template-columns:43px repeat(var(--n),minmax(0,1fr))}.tmfit-agenda-original .heads button{font-size:12px}.tmfit-agenda-original .heads b{font-size:15px;width:28px;height:28px}.tmfit-agenda-original .grid:has(.heads button:only-of-type) .heads{display:none}.tmfit-agenda-original .grid:has(.heads button:only-of-type) .event b{display:inline}.tmfit-agenda-original .event,.tmfit-agenda-original .event b{font-size:12px;padding-left:1px}.tmfit-agenda-original .columns small{font-size:12px}.tmfit-agenda-original .month b,.tmfit-agenda-original .month button{padding:4px;font-size:12px}.tmfit-agenda-original .box{padding:18px}.tmfit-agenda-original .box input,.tmfit-agenda-original .box select{padding:9px}.tmfit-agenda-original .box h2{font-size:20px}.tmfit-agenda-original .box label{margin:5px 0}}
+@media(max-width:365px){.tmfit-agenda-original .toolbar h2{font-size:17px}.tmfit-agenda-original .toolbar .primary{font-size:0;gap:0}.tmfit-agenda-original .brand{display:none}}
+.tmfit-agenda-original .daylist{overflow:auto;flex:1;padding-bottom:24px}.tmfit-agenda-original .daylist>.row{padding:10px 0;border-bottom:1px solid var(--line);text-transform:capitalize}.tmfit-agenda-original .daylist>.row button,.tmfit-agenda-original .meta button,.tmfit-agenda-original .addline{color:var(--g);font-weight:600;min-height:44px}.tmfit-agenda-original .appointment{width:100%;text-align:left;padding:15px 6px;border-radius:0;border-bottom:1px solid var(--line);gap:16px;font-size:17px}.tmfit-agenda-original .appointment strong{font-variant-numeric:tabular-nums}.tmfit-agenda-original .appointment span{flex:1;border-left:3px solid;padding-left:14px;overflow-wrap:anywhere}.tmfit-agenda-original .appointment small{display:block;margin-top:4px}.tmfit-agenda-original .appointment svg{color:#7b928d}.tmfit-agenda-original .emptyday{text-align:center;padding:10vh 0 0;color:var(--g)}.tmfit-agenda-original .emptyday svg{width:36px;height:36px}.tmfit-agenda-original .addline{margin:14px auto;border:1px dashed #a3c6bc;padding:12px 24px}.tmfit-agenda-original .pair{display:grid;grid-template-columns:1.3fr 1fr;gap:12px}.tmfit-agenda-original .pair label{min-width:0}.tmfit-agenda-original .entry input,.tmfit-agenda-original .entry select{min-height:48px}.tmfit-agenda-original .meta{justify-content:space-between}.tmfit-agenda-original .datepick{position:relative;width:auto;color:var(--g);text-transform:capitalize;background:var(--p);padding:11px;border-radius:9px;display:flex;align-items:center;gap:6px;overflow:hidden}.tmfit-agenda-original .datepick input{position:absolute;inset:0;opacity:0;margin:0;height:100%}.tmfit-agenda-original .datepick svg{width:17px}.tmfit-agenda-original .quicktimes{display:flex;gap:6px;margin:6px 0}.tmfit-agenda-original .quicktimes button{flex:1;min-height:44px;border:1px solid var(--line);font-size:15px}.tmfit-agenda-original .entry summary{cursor:pointer;color:#55726b;padding:12px 0;font-size:14px}.tmfit-agenda-original .buttons{margin-top:12px}.tmfit-agenda-original .buttons button,.tmfit-agenda-original .bulk .primary{min-height:48px;flex:1;padding:8px}.tmfit-agenda-original .buttons .primary{min-width:0}.tmfit-agenda-original .preview{padding:10px 0;overflow-wrap:anywhere}.tmfit-agenda-original .preview b{color:var(--g);margin-right:12px}.tmfit-agenda-original .bulk .primary{margin-top:12px;width:100%}.tmfit-agenda-original .bulk p{margin-bottom:6px}.tmfit-agenda-original .box:has(.entry),.tmfit-agenda-original .box:has(.bulk){max-height:92dvh}.tmfit-agenda-original .entry input[type=time]{appearance:none;text-align:center}.tmfit-agenda-original .entry select{padding-right:22px}
+@media(max-width:760px){.tmfit-agenda-original .overlay:has(.entry),.tmfit-agenda-original .overlay:has(.bulk){align-items:end}.tmfit-agenda-original .box:has(.entry),.tmfit-agenda-original .box:has(.bulk){width:100%;border-radius:22px 22px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))}.tmfit-agenda-original .toolbar .primary,.tmfit-agenda-original .toolbar .outline,.tmfit-agenda-original .toolbar button,.tmfit-agenda-original .right button,.tmfit-agenda-original .close{min-height:42px}.tmfit-agenda-original .toolbar h2{letter-spacing:-.7px}.tmfit-agenda-original .calendar{padding-bottom:env(safe-area-inset-bottom)}.tmfit-agenda-original .daylist{padding:0 4px 32px}.tmfit-agenda-original .box .entry h2{margin-bottom:6px}.tmfit-agenda-original .daylist>.row{padding:2px 0}.tmfit-agenda-original .strip{margin-bottom:4px}.tmfit-agenda-original .toolbar{margin:5px 0 10px}.tmfit-agenda-original .quicktimes button{padding:5px}.tmfit-agenda-original .entry .pair input{width:100%}.tmfit-agenda-original .entry .pair select{padding:6px}.tmfit-agenda-original .login input{font-size:16px}}
+
+.tmfit-agenda-original .doctor-name { font-size:clamp(17px,2vw,24px); font-weight:700; letter-spacing:-.04em }
+@media (max-width:760px) {
+  .tmfit-agenda-original header .doctor-name { line-height:1.15 }
+  .tmfit-agenda-original header .brand { display:none }
+  .tmfit-agenda-original .dialog-open,.tmfit-agenda-original  .dialog-open body { overflow:hidden }
+  .tmfit-agenda-original .overlay { top:var(--dialog-top,0px); bottom:auto; height:var(--dialog-height,100dvh); overflow:hidden }
+  .tmfit-agenda-original .overlay .box,.tmfit-agenda-original  .overlay .box:has(.entry),.tmfit-agenda-original  .overlay .box:has(.bulk) {
+    max-height:calc(100% - 6px); min-height:0; overflow-y:auto; overscroll-behavior:contain;
+    scroll-padding-block:12px 74px;
+  }
+  .tmfit-agenda-original .entry .buttons { position:sticky; bottom:0; background:white; padding:8px 0; z-index:1 }
+  .tmfit-agenda-original .box input,.tmfit-agenda-original  .box select,.tmfit-agenda-original  .box textarea { font-size:16px }
+}
+
+@media (max-width:760px) {
+  .tmfit-agenda-original .overlay:has(.entry),.tmfit-agenda-original  .overlay:has(.bulk) {
+    display:flex;
+    align-items:flex-start;
+  }
+  .tmfit-agenda-original .overlay .box:has(.entry),.tmfit-agenda-original  .overlay .box:has(.bulk) {
+    height:100%;
+    max-height:100%;
+    border-radius:0;
+    padding-top:max(12px,env(safe-area-inset-top));
+  }
+  .tmfit-agenda-original .entry .patient-name:focus-within {
+    position:sticky;
+    top:0;
+    z-index:2;
+    background:white;
+  }
+  .tmfit-agenda-original .entry .patient-name input { color:#172f2a; caret-color:#006f5b; }
+  .tmfit-agenda-original .entry .buttons { position:static; }
+}
+@media(max-width:760px) {
+  .tmfit-agenda-original .entry .patient-name:focus-within { position:static }
+  .tmfit-agenda-original .box:has(input:focus,.bulk textarea:focus) { padding-bottom:max(96px,35dvh) }
+  .tmfit-agenda-original .box .patient-name input:focus { outline:2px solid #006f5b; outline-offset:1px }
+}
+
+.tmfit-agenda-original,.tmfit-agenda-original,.tmfit-agenda-original  header,.tmfit-agenda-original  .workspace,.tmfit-agenda-original  .calendar { background-color:#fff }
+.tmfit-agenda-original { color-scheme:light }
+@media (max-width:760px) {
+  .tmfit-agenda-original .overlay .box:has(input:focus,textarea:focus)::after {
+    content:"";
+    display:block;
+    height:var(--dialog-height,100dvh);
+    pointer-events:none;
+  }
+}
+@media(max-width:760px){
+  .tmfit-agenda-original .login:has(input:focus) > section { display:none }
+  .tmfit-agenda-original .login:has(input:focus) form { padding-top:12px; padding-bottom:100vh }
+  .tmfit-agenda-original .login:has(input:focus) form > h2,.tmfit-agenda-original
+  .login:has(input:focus) form > h2 + p { display:none }
+}
+.tmfit-agenda-original .daycaption { padding:2px 6px; border-bottom:1px solid var(--line); text-transform:capitalize }
+.tmfit-agenda-original .daycaption button { color:var(--g); min-height:40px }
+.tmfit-agenda-original .daily-grid .heads { display:none }
+.tmfit-agenda-original .daily-grid .col>button:not(.event) { height:36px;background-image:none }
+.tmfit-agenda-original .daily-grid .col>button:nth-child(odd):not(.event) {border-bottom-style:dashed}
+.tmfit-agenda-original .daily-grid .columns .event small {display:inline;height:auto;padding:0;width:auto;color:inherit;font-size:12px}
+.tmfit-agenda-original .daily-grid .event {left:1%;width:98%;font-variant-numeric:tabular-nums;padding:0 6px;line-height:16px;white-space:nowrap;text-overflow:ellipsis}
+.tmfit-agenda-original .daily-grid .event b {display:inline}
+.tmfit-agenda-original .daily-grid .event span {font-size:12px}
+
+.tmfit-agenda-original .grid { --hour-height:clamp(34px,calc((100dvh - 260px) / 14),48px);min-height:0 }
+.tmfit-agenda-original .grid .columns>div:first-child>small,.tmfit-agenda-original .grid .col>button:not(.event) {height:var(--hour-height)}
+.tmfit-agenda-original .grid.daily-grid .col>button:not(.event) {height:calc(var(--hour-height) / 2)}
+.tmfit-agenda-original .grid .columns>div:first-child>small:last-child {height:20px}
+.tmfit-agenda-original .grid .event {padding-top:0;padding-bottom:0}
+.tmfit-agenda-original .toolbar .tabs {order:-1;margin-left:0;flex:0 0 auto;gap:0;padding:2px}
+.tmfit-agenda-original .toolbar h2 {order:-2;margin-right:0}
+.tmfit-agenda-original .toolbar .tabs button {min-width:28px;min-height:28px;padding:4px;font-size:13px}
+.tmfit-agenda-original .toolbar .primary {margin-left:auto}
+@media(max-width:760px){
+  .tmfit-agenda-original .toolbar {display:grid;grid-template-columns:1fr auto auto;gap:2px 6px}
+  .tmfit-agenda-original .toolbar h2 {grid-row:1;grid-column:1;font-size:18px}
+  .tmfit-agenda-original .toolbar .tabs {grid-row:1;grid-column:2/4;justify-self:end}
+  .tmfit-agenda-original .toolbar>.row:not(.tabs) {justify-self:start}
+  .tmfit-agenda-original .toolbar>button {min-height:32px;padding:4px 9px}
+  .tmfit-agenda-original .toolbar>.row:not(.tabs) button {min-height:32px}
+  .tmfit-agenda-original .strip button {padding:2px 0}
+  .tmfit-agenda-original .daycaption button {min-height:30px}
+}
+.tmfit-agenda-original .login .remember{display:flex;align-items:center;gap:10px;font-weight:400;min-height:44px}
+.tmfit-agenda-original .login .remember input{display:block;width:18px;height:18px;padding:0;margin:0;accent-color:var(--g)}
+@media(max-width:760px){
+  .tmfit-agenda-original .calendar {touch-action:pan-y pinch-zoom}
+  .tmfit-agenda-original .toolbar {grid-template-columns:auto 1fr auto auto;gap:4px}
+  .tmfit-agenda-original .toolbar h2 {grid-column:1/3;min-width:0;font-size:clamp(15px,4.2vw,18px)}
+  .tmfit-agenda-original .toolbar .tabs {grid-column:3/5}
+  .tmfit-agenda-original .toolbar .tabs button {padding:4px;font-size:12px}
+  .tmfit-agenda-original .toolbar>.outline {grid-row:2;grid-column:1}
+  .tmfit-agenda-original .toolbar>.row:not(.tabs) {grid-row:2;grid-column:2}
+  .tmfit-agenda-original .toolbar>.dictate {grid-row:2;grid-column:3}
+  .tmfit-agenda-original .toolbar>.primary {grid-row:2;grid-column:4;justify-self:end}
+}
+.tmfit-agenda-original .agenda-window,.tmfit-agenda-original .agenda-sheet{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
+.tmfit-agenda-original .agenda-window{overflow:hidden}
+.tmfit-agenda-original .toolbar-heading{display:contents}
+@media(max-width:760px){
+  .tmfit-agenda-original .toolbar>.toolbar-heading{display:flex;grid-column:1/-1;grid-row:1;align-items:center;gap:6px;min-width:0}
+  .tmfit-agenda-original .toolbar-heading h2{flex:0 1 auto;margin:0;font-size:clamp(15px,4.1vw,18px)}
+  .tmfit-agenda-original .toolbar-heading .tabs{display:flex;flex:1 1 auto;min-width:0;padding:2px}
+  .tmfit-agenda-original .toolbar-heading .tabs button{flex:1 0 auto;min-height:36px;font-size:clamp(13px,3.8vw,16px);padding:4px 3px}
+}
+@media(max-width:760px){
+  .tmfit-agenda-original,.tmfit-agenda-original{--agenda-top:env(safe-area-inset-top,0px);background:white}
+  .tmfit-agenda-original header:has(.doctor-name){padding-top:calc(var(--agenda-top) + 6px);height:calc(66px + var(--agenda-top));background:#fff;filter:none;backdrop-filter:none}
+  .tmfit-agenda-original header:has(.doctor-name) .avatar{width:38px;height:38px;min-height:38px;border-radius:50%}
+  .tmfit-agenda-original .workspace{height:calc(100dvh - 66px - var(--agenda-top,0px));padding-bottom:env(safe-area-inset-bottom,0px)}
+}
+.tmfit-agenda-original .toolbar>.assistant-launch{border:1px solid #aacdc4;background:white;border-radius:50%;height:44px;width:44px;padding:7px;justify-self:end}
+.tmfit-agenda-original .assistant-launch img{width:100%;height:100%;object-fit:contain}
+.tmfit-agenda-original .box:has(.agenda-chat){width:min(520px,100%);height:min(640px,95dvh);overflow:hidden}
+.tmfit-agenda-original .agenda-chat{display:flex;flex-direction:column;height:100%;min-height:0}
+.tmfit-agenda-original .chat-log{flex:1;overflow:auto;min-height:0;padding:8px 0}
+.tmfit-agenda-original .chat-log>div:not(:empty){border-radius:14px;padding:10px 13px;margin:6px 0;white-space:pre-line;overflow-wrap:anywhere;line-height:1.45}
+.tmfit-agenda-original .chat-answer{background:#edf5f2;margin-right:8%!important}
+.tmfit-agenda-original .chat-user{background:#07594c;color:white;margin-left:12%!important}
+.tmfit-agenda-original .agenda-chat form{flex-shrink:0}
+@media(max-width:760px){.tmfit-agenda-original .overlay:has(.agenda-chat){display:flex;align-items:flex-start}.tmfit-agenda-original .overlay .box:has(.agenda-chat){width:100%;height:100%;max-height:100%;border-radius:0;padding-top:max(18px,env(safe-area-inset-top))}.tmfit-agenda-original .box:has(.agenda-chat input:focus)::after{display:none}.tmfit-agenda-original .overlay .box:has(.agenda-chat input:focus){padding-bottom:12px}}
+.tmfit-agenda-original .voice-settings{font-size:14px;color:#23483f;background:#f3f8f6;padding:8px 12px;border-radius:10px;overflow:auto;max-height:42%;flex-shrink:0}
+.tmfit-agenda-original .voice-settings summary{cursor:pointer;font-weight:600}
+.tmfit-agenda-original .voice-settings fieldset{border:0;margin:6px 0;padding:0}
+.tmfit-agenda-original .voice-settings select{min-height:40px;padding:5px}
+
+.tmfit-agenda-original .tmfit-link{display:flex!important;align-items:center;gap:8px;font-size:13px!important;font-weight:600;color:#007765;padding:8px 0}.tmfit-agenda-original .tmfit-link input{width:18px!important;height:18px!important;flex:0 0 18px;accent-color:#007765}.tmfit-agenda-original .bridge-note,.tmfit-agenda-original .bridge-warning{font-size:13px;line-height:1.4;padding:8px;color:#007765}.tmfit-agenda-original .bridge-warning{color:#8a4b09;background:#fff3dc}.tmfit-agenda-original .bridge-warning button{font-weight:700;text-decoration:underline}
+.tmfit-agenda-original .patient-picker{position:relative;min-width:0}
+.tmfit-agenda-original .client-suggestions{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:200px;overflow:auto;overscroll-behavior:contain}
+.tmfit-agenda-original .client-suggestions:empty{display:none}
+.tmfit-agenda-original .client-suggestions button{display:flex;align-items:center;text-align:left;gap:10px;width:100%;min-height:44px;background:#f3faf7;border:1px solid #d5e8e1;border-radius:10px;color:#11463b;padding:9px 12px;font-size:15px}
+.tmfit-agenda-original .client-suggestions button span{flex:1;font-weight:650}
+.tmfit-agenda-original .client-suggestions button:active{background:#d7f1e7}
+.tmfit-agenda-original .client-suggestions small,.tmfit-agenda-original .client-linked{font-size:13px;color:#197362;display:flex;align-items:center;gap:6px;margin-top:6px}
+.tmfit-agenda-original .client-linked button{padding:0;text-decoration:underline;border:0;background:transparent;color:inherit}
+
+.tmfit-agenda-original{position:fixed;inset:0;z-index:10000;background:#fff;color:#192f2c;font:16px Arial,sans-serif;--g:#006f5b;--line:#e1e8e6;--p:#e8f6f1;--agenda-top:env(safe-area-inset-top,0px);display:flex;flex-direction:column;overflow:hidden;color-scheme:light}.tmfit-agenda-original *{box-sizing:border-box}.tmfit-agenda-original header{flex-shrink:0}.tmfit-agenda-original .workspace{flex:1;height:auto;min-height:0}.tmfit-agenda-original .agenda-exit{width:32px;height:32px;min-height:32px;border-radius:50%;background:#eef1f0;color:#526762;flex-shrink:0;padding:6px}.tmfit-agenda-original .agenda-exit svg{width:18px;height:18px}.tmfit-agenda-original input[hidden]{display:none!important}.tmfit-agenda-original .overlay{z-index:10001}.tmfit-agenda-original .right{gap:4px}.tmfit-agenda-original label input[type=checkbox]{display:inline-block;width:18px;height:18px;vertical-align:middle;margin:0 6px 0 0}.tmfit-agenda-original .calendar{min-height:0}.tmfit-agenda-original .grid{display:block}.tmfit-agenda-original .toolbar-heading{min-width:0}.tmfit-agenda-original .doctor-name{line-height:1.15}.tmfit-agenda-original .bridge-note button{display:inline;padding:0 6px}.tmfit-agenda-original .grid .event{cursor:pointer}@media(max-width:760px){.tmfit-agenda-original header{padding-left:12px;padding-right:10px;gap:4px}.tmfit-agenda-original header .doctor-name{font-size:clamp(15px,4.4vw,20px)}.tmfit-agenda-original .right button{padding:5px}.tmfit-agenda-original .right .avatar{width:34px;height:34px;min-height:34px}.tmfit-agenda-original .right .desktop{display:none}.tmfit-agenda-original .overlay{top:var(--dialog-top,0px);height:var(--dialog-height,100dvh)}.tmfit-agenda-original .workspace{padding-bottom:env(safe-area-inset-bottom,0px)}.tmfit-agenda-original .box{max-width:100%}}
+.tmfit-agenda-original .outline{outline:none}.tmfit-agenda-original button:focus-visible{outline:2px solid #006f5b;outline-offset:2px}.tmfit-agenda-original .grid:not(.daily-grid) .event-short{font-size:10px;line-height:11px}.tmfit-agenda-original .grid:not(.daily-grid) .event-short b{font-size:11px;line-height:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
