@@ -37,6 +37,13 @@ export async function GET(req){
    if(!link)return reply({error:"Accesso non autorizzato"},403);
   }
   if(mode==="agenda"){
+   // Compatibility for the installed pilot app, including old cached shells.
+   if(Number(link.clientId)===8){
+    const {data:client,error:ce}=await db.from("clients").select("professional_id").eq("id",8).eq("user_id",data.user.id).eq("active",true).maybeSingle();
+    if(ce)throw ce;if(!client)return reply({error:"Accesso non autorizzato"},403);
+    const rows=await allRows(()=>db.from("tmfit_integrated_appointments").select("id,appointment_date,start_time,end_time,category").eq("professional_id",client.professional_id).eq("client_id",8).neq("category",3).order("appointment_date").order("start_time").order("id"));
+    return reply({appointments:rows.map(r=>({id:r.id,date:r.appointment_date,start:r.start_time.slice(0,5),end:r.end_time.slice(0,5),cat:r.category})),connected:true});
+   }
    const {data:row,error:e}=await db.from("tmfit_agenda_preview").select("appointments,revision,updated_at").eq("client_id",link.clientId).maybeSingle();
    if(e)throw e;
    return reply({appointments:row?.appointments||[],connected:Boolean(row&&row.revision>=0),updatedAt:row?.revision>=0?row.updated_at:null});

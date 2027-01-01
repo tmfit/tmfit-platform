@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { createClient } from "@supabase/supabase-js";
 import ClientHomePanel from "../components/client/ClientHomePanel";
 import ClientPreview from "../components/client/ClientPreview";
+import IntegratedAgenda from "../components/agenda/IntegratedAgenda";
 import HistoryImport from "../components/admin/HistoryImport";
 import HistoryBulkImport from "../components/admin/HistoryBulkImport";
 import WorkoutCompletionPanel from "../components/client/WorkoutCompletionPanel";
@@ -10759,6 +10760,7 @@ function ManualSupplementProtocol({clientId, professionalId}) {
 
 
 function ProfessionalDashboard({ session, userProfile, onLogout }) {
+  const [agendaOpen,setAgendaOpen]=useState(false);
   const [anthroBulkRefresh,setAnthroBulkRefresh] = useState(0);
   const [activeTab, setActiveTab] = usePersistedState("tmfit_pro_tab", "clients");
   useEffect(() => { if (!["clients", "programs", "update", "diets", "reports"].includes(activeTab)) setActiveTab("clients"); }, [activeTab]);
@@ -14738,6 +14740,7 @@ function formatWorkoutNoticeDuration(value) {
 const builderStats = getBuilderStats();
 const builderQuality = getBuilderQualityReport();
 const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
+  if(agendaOpen)return <div className="min-h-screen bg-[#f5f7fb] p-3 md:p-6"><div className="mx-auto max-w-7xl"><IntegratedAgenda token={session.access_token} onBack={()=>setAgendaOpen(false)}/></div></div>;
   if (activeTab === "reports") return <CoachMobile database={supabase} session={session} userProfile={userProfile} desktop initialSessionId={pendingWorkoutSummarySessionId} onSessionOpened={() => setPendingWorkoutSummarySessionId("")} onBack={() => {setPendingWorkoutSummarySessionId("");setActiveTab("update");}} />;
   return (
   <div className="min-h-screen bg-[#f5f7fb] text-slate-950">
@@ -14763,13 +14766,13 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
   </div>
 </div>
 
-          <Button
+          <div className="flex items-center gap-2"><Button onClick={()=>setAgendaOpen(true)} className="border border-white/10 bg-white/10 text-white" title="Agenda TMFIT"><CalendarDays size={20}/><span className="hidden sm:inline">Agenda</span></Button><Button
             onClick={onLogout}
             className="border border-white/10 bg-white/10 text-white"
           >
             <LogOut size={17} className="mr-2" />
             Esci
-          </Button>
+          </Button></div>
         </div>
       </header>
 
@@ -24541,7 +24544,7 @@ function getExerciseHistory(exercise) {
         )}
 
         {activeTab === "update" && <ClientPreview key={userId} mode="progress" token={session.access_token} demoAllowed={previewAllowed}/>}
-        {activeTab === "agenda_preview" && agendaAllowed && <ClientPreview mode="agenda" token={agendaToken}/>}
+        {activeTab === "agenda_preview" && agendaAllowed && (previewAllowed?<IntegratedAgenda token={agendaToken}/>:<ClientPreview mode="agenda" token={agendaToken}/>)}
         {activeTab === "diet" && (
           <div className="space-y-5">
             <DietPdfFullscreenModal
