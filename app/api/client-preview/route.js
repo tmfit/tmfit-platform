@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { authorizedMatteoCoachSession } from "../../../lib/matteo-coach-access";
+import {agendaPilotClientIds,agendaClientEnabled} from "../../../lib/integrated-agenda.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const reply=(body,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
@@ -29,7 +30,7 @@ export async function GET(req){
    if(!service)return reply({error:"Servizio non disponibile"},503);
    db=createClient(url,service,config);
    if(mode==="agenda"){
-    const {data:pilot,error:pilotError}=await db.from("clients").select("id").eq("id",8).eq("user_id",data.user.id).eq("active",true).maybeSingle();
+    const {data:pilot,error:pilotError}=await db.from("clients").select("id").in("id",agendaPilotClientIds).eq("user_id",data.user.id).eq("active",true).maybeSingle();
     if(pilotError)throw pilotError;
     if(pilot)link={clientId:pilot.id};
    }
@@ -38,10 +39,10 @@ export async function GET(req){
   }
   if(mode==="agenda"){
    // Compatibility for the installed pilot app, including old cached shells.
-   if(Number(link.clientId)===8){
-    const {data:client,error:ce}=await db.from("clients").select("professional_id").eq("id",8).eq("user_id",data.user.id).eq("active",true).maybeSingle();
+   if(agendaClientEnabled(link.clientId)){
+    const {data:client,error:ce}=await db.from("clients").select("professional_id").eq("id",link.clientId).eq("user_id",data.user.id).eq("active",true).maybeSingle();
     if(ce)throw ce;if(!client)return reply({error:"Accesso non autorizzato"},403);
-    const rows=await allRows(()=>db.from("tmfit_integrated_appointments").select("id,appointment_date,start_time,end_time,category").eq("professional_id",client.professional_id).eq("client_id",8).neq("category",3).order("appointment_date").order("start_time").order("id"));
+    const rows=await allRows(()=>db.from("tmfit_integrated_appointments").select("id,appointment_date,start_time,end_time,category").eq("professional_id",client.professional_id).eq("client_id",link.clientId).neq("category",3).order("appointment_date").order("start_time").order("id"));
     return reply({appointments:rows.map(r=>({id:r.id,date:r.appointment_date,start:r.start_time.slice(0,5),end:r.end_time.slice(0,5),cat:r.category})),connected:true});
    }
    const {data:row,error:e}=await db.from("tmfit_agenda_preview").select("appointments,revision,updated_at").eq("client_id",link.clientId).maybeSingle();
