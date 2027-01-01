@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  ClipboardCheck,
   Dumbbell,
   FileText,
   MessageSquareText
@@ -51,7 +50,6 @@ export default function ClientHomePanel({
   workouts,
   initialWorkoutId,
   weekSelection,
-  checkinStatus,
   dietStatus,
   latestMessage,
   weeklySummary
@@ -224,14 +222,6 @@ export default function ClientHomePanel({
 
       <section className="space-y-2">
         <StatusRow
-          icon={ClipboardCheck}
-          title="Check-in"
-          value={checkinStatus?.label || "Da verificare"}
-          detail={checkinStatus?.detail}
-          onClick={checkinStatus?.onClick}
-          accent={Boolean(checkinStatus?.completed)}
-        />
-        <StatusRow
           icon={FileText}
           title="Dieta"
           value={dietStatus?.label || "Non disponibile"}
@@ -280,26 +270,6 @@ export default function ClientHomePanel({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-2xl bg-slate-50 p-3">
-              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                Check-in
-              </p>
-              <p className="mt-1 text-sm font-black text-slate-950">
-                {weeklySummary?.checkinCompleted ? "Completato" : "Da compilare"}
-              </p>
-            </div>
-            <div className="rounded-2xl bg-slate-50 p-3">
-              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                Aderenza
-              </p>
-              <p className="mt-1 text-sm font-black text-slate-950">
-                {weeklySummary?.adherencePercent == null
-                  ? "—"
-                  : `${weeklySummary.adherencePercent}%`}
-              </p>
-            </div>
-          </div>
         </div>
       </section>
     </div>

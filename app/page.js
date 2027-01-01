@@ -6,7 +6,6 @@ import { createClient } from "@supabase/supabase-js";
 import ClientHomePanel from "../components/client/ClientHomePanel";
 import ClientPreview from "../components/client/ClientPreview";
 import HistoryImport from "../components/admin/HistoryImport";
-import ClientCheckinWizard from "../components/client/ClientCheckinWizard";
 import WorkoutCompletionPanel from "../components/client/WorkoutCompletionPanel";
 import useWorkoutSync from "../components/client/useWorkoutSync";
 import useWorkoutDraft from "../components/client/useWorkoutDraft";
@@ -10760,7 +10759,7 @@ function ManualSupplementProtocol({clientId, professionalId}) {
 
 function ProfessionalDashboard({ session, userProfile, onLogout }) {
   const [activeTab, setActiveTab] = usePersistedState("tmfit_pro_tab", "clients");
-  useEffect(() => { if (!["clients", "programs", "update", "diets"].includes(activeTab)) setActiveTab("clients"); }, [activeTab]);
+  useEffect(() => { if (!["clients", "programs", "update", "diets", "reports"].includes(activeTab)) setActiveTab("clients"); }, [activeTab]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = usePersistedState(
     "tmfit_selected_client",
@@ -11025,7 +11024,8 @@ const [savingPrivateNote, setSavingPrivateNote] = useState(false);
     { id: "clients", label: "Clienti", icon: <Users size={17} /> },
     { id: "programs", label: "Programmi", icon: <Dumbbell size={17} /> },
     { id: "update", label: "Update", icon: <ClipboardCheck size={17} /> },
-    { id: "diets", label: "Nutrizione", icon: <FileText size={17} /> }
+    { id: "diets", label: "Nutrizione", icon: <FileText size={17} /> },
+    { id: "reports", label: "Report utenti", icon: <Activity size={17} /> }
   ];
 
   useEffect(() => {
@@ -14722,7 +14722,7 @@ function openWorkoutNoticeSummary(notice = liveWorkoutNotice) {
   markCoachActivityRead("session", workoutSession.id);
   setSelectedClientId(String(workoutSession.client_id));
   setPendingWorkoutSummarySessionId(String(workoutSession.id));
-  setActiveTab("update");
+  setActiveTab("reports");
   setLiveWorkoutNotice(null);
 }
 
@@ -14736,6 +14736,7 @@ function formatWorkoutNoticeDuration(value) {
 const builderStats = getBuilderStats();
 const builderQuality = getBuilderQualityReport();
 const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
+  if (activeTab === "reports") return <CoachMobile database={supabase} session={session} userProfile={userProfile} desktop initialSessionId={pendingWorkoutSummarySessionId} onSessionOpened={() => setPendingWorkoutSummarySessionId("")} onBack={() => {setPendingWorkoutSummarySessionId("");setActiveTab("update");}} />;
   return (
   <div className="min-h-screen bg-[#f5f7fb] text-slate-950">
   <header className="sticky top-0 z-30 bg-[#07111f] px-4 py-4 text-white shadow-xl md:relative md:px-6 md:py-5">
@@ -15024,7 +15025,7 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                 <CoachClientSnapshot
                   selectedClient={selectedClient}
                   plans={plans}
-                  checkins={checkins}
+                  checkins={[]}
                   measurements={measurements}
                   sessions={sessions}
                   diets={diets}
@@ -15051,7 +15052,7 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
                   }}
                   onOpenDiets={() => setActiveTab("diets")}
                   onOpenMeasurements={() => setActiveTab("update")}
-                  onOpenMonitor={() => setActiveTab("update")}
+                  onOpenMonitor={() => setActiveTab("reports")}
                   onChangeServiceType={updateSelectedClientServiceType}
                   onAddNote={() => setClientPanel("notes")}
                   onDeleteClient={deleteSelectedClient}
@@ -16891,20 +16892,6 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
               )}
             </div>
           )}
-          {activeTab === "update" && (
-            <CoachMonitorPanel
-              selectedClient={selectedClient}
-              checkins={checkins}
-              sessions={sessions}
-              logs={logs}
-              plans={plans}
-              photos={photos}
-              openStorageFile={openStorageFile}
-              openWorkoutSessionId={pendingWorkoutSummarySessionId}
-              onWorkoutSessionOpened={() => setPendingWorkoutSummarySessionId("")}
-            />
-          )}
-
           {activeTab === "update" && (
             <div className="space-y-5">
               <div className="grid gap-3 md:grid-cols-3">
@@ -23116,8 +23103,6 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
   const [supplementIntakeLogs, setSupplementIntakeLogs] = useState([]);
   const [supplementReminderBusyId, setSupplementReminderBusyId] = useState("");
   const [posts, setPosts] = useState([]);
-  const [checkins, setCheckins] = useState([]);
-  const [photos, setPhotos] = useState([]);
   const [loadHistory, setLoadHistory] = useState([]);
   const historyLoading = useRef(null);
   const [loadHistoryLoaded, setLoadHistoryLoaded] = useState(false);
@@ -23253,39 +23238,11 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
   const offlineReady = shellReady && Boolean(offlineAccount?.plans?.length);
   const [lastSeenPostsAt, setLastSeenPostsAt] = useState("");
   const workoutWeekSelectionKey = `tmfit_client_workout_weeks_${session?.user?.id || "guest"}`;
-  const checkinDraftKey = `tmfit_client_checkin_draft_${session?.user?.id || "guest"}`;
   const postsSeenKey = `tmfit_client_posts_seen_${session?.user?.id || "guest"}`;
   const [selectedWorkoutWeeks, setSelectedWorkoutWeeks] = useState(() =>
     safeReadLocalJson(workoutWeekSelectionKey, {})
   );
 
-  const [checkinForm, setCheckinForm] = useState({
-    checkin_date: today(),
-    weight_kg: "",
-    energy_level: "",
-    sleep_quality: "",
-    hunger_level: "",
-    stress_level: "",
-    digestion_level: "",
-    diet_adherence: "",
-    training_adherence: "",
-    diet_difficulty: "",
-    diet_difficulty_notes: "",
-    training_difficulty: "",
-    training_difficulty_notes: "",
-    water_liters: "",
-    steps: "",
-    notes: ""
-  });
-
-  const [photoFile, setPhotoFile] = useState(null);
-  const [photoInputKey, setPhotoInputKey] = useState(() => uid());
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [photoForm, setPhotoForm] = useState({
-    photo_date: today(),
-    photo_type: "front",
-    notes: ""
-  });
   const [dietView, setDietView] = usePersistedState(
     "tmfit_client_diet_view",
     "summary"
@@ -23302,7 +23259,7 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
     if (dietView === "history") setDietView("integration");
   }, [dietView]);
 
-  useEffect(()=>{if(selectedTab==="library_preview"||(!previewAllowed&&selectedTab==="agenda_preview"))setActiveTab("home");},[previewAllowed,selectedTab]);
+  useEffect(()=>{if(selectedTab==="library_preview"||selectedTab==="checkin_preview"||(!previewAllowed&&selectedTab==="agenda_preview"))setActiveTab("home");},[previewAllowed,selectedTab]);
 
   const clientTabs = [
     { id: "home", label: "Home", icon: <HomeIcon size={19} /> },
@@ -23317,7 +23274,6 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
     ...(canOpenMatteoCoach && coachMobileViewport ? [{
       id: "coach_reports", label: "REPORT UTENTI", icon: <ClipboardCheck size={18} />
     }] : []),
-    {id:"checkin_preview",label:"Check-in",icon:<ClipboardCheck size={18}/>},
     { id: "posts", label: "Bacheca", icon: <Megaphone size={18} /> },
     { id: "support", label: "Assistenza", icon: <LifeBuoy size={18} /> }
   ];
@@ -23570,23 +23526,6 @@ function ClientDashboard({ session, userProfile, onLogout, onReauthenticate, onl
       .limit(50);
 
     setPosts(postData || []);
-
-    const { data: checkinData } = await supabase
-      .from("client_checkins")
-      .select("*")
-      .eq("client_id", numericClientId)
-      .order("checkin_date", { ascending: false })
-      .limit(20);
-
-    setCheckins(checkinData || []);
-
-    const { data: photoData } = await supabase
-      .from("progress_photos")
-      .select("*")
-      .eq("client_id", numericClientId)
-      .order("photo_date", { ascending: false });
-
-    setPhotos(photoData || []);
 
     const sixMonthsAgo = new Date();
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
@@ -23894,136 +23833,6 @@ function getExerciseHistory(exercise) {
     refreshWorkouts.current();
   }
 
-  async function saveCheckin(event) {
-    event?.preventDefault?.();
-
-    if (!client) return false;
-
-    const { error } = await supabase.from("client_checkins").insert({
-      client_id: Number(client.id),
-      user_id: session.user.id,
-      checkin_date: checkinForm.checkin_date || today(),
-      weight_kg: numberOrNull(checkinForm.weight_kg),
-      energy_level: numberOrNull(checkinForm.energy_level),
-      sleep_quality: numberOrNull(checkinForm.sleep_quality),
-      hunger_level: numberOrNull(checkinForm.hunger_level),
-      stress_level: numberOrNull(checkinForm.stress_level),
-      digestion_level: numberOrNull(checkinForm.digestion_level),
-      diet_adherence: numberOrNull(checkinForm.diet_adherence),
-      training_adherence: numberOrNull(checkinForm.training_adherence),
-      diet_difficulty: checkinForm.diet_difficulty || null,
-      diet_difficulty_notes: checkinForm.diet_difficulty_notes || null,
-      training_difficulty: checkinForm.training_difficulty || null,
-      training_difficulty_notes: checkinForm.training_difficulty_notes || null,
-      water_liters: numberOrNull(checkinForm.water_liters),
-      steps: numberOrNull(checkinForm.steps),
-      notes: checkinForm.notes || null
-    });
-
-    if (error) {
-      alert(error.message);
-      return false;
-    }
-
-    setCheckinForm({
-      checkin_date: today(),
-      weight_kg: "",
-      energy_level: "",
-      sleep_quality: "",
-      hunger_level: "",
-      stress_level: "",
-      digestion_level: "",
-      diet_adherence: "",
-      training_adherence: "",
-      diet_difficulty: "",
-      diet_difficulty_notes: "",
-      training_difficulty: "",
-      training_difficulty_notes: "",
-      water_liters: "",
-      steps: "",
-      notes: ""
-    });
-
-    await loadClientArea();
-    alert("Check-in salvato.");
-    return true;
-  }
-
-  async function uploadProgressPhoto(event) {
-    event.preventDefault();
-
-    if (previewAllowed || uploadingPhoto) return;
-
-    if (!client || !session?.user?.id) {
-      alert("Sessione cliente non valida. Esci e rientra prima di caricare la foto.");
-      return;
-    }
-
-    if (!photoFile) {
-      alert("Seleziona una foto.");
-      return;
-    }
-
-    if (photoFile.type && !photoFile.type.startsWith("image/")) {
-      alert("Il file selezionato non sembra essere un’immagine.");
-      return;
-    }
-
-    setUploadingPhoto(true);
-
-    let uploadedPath = "";
-
-    try {
-      const originalName = photoFile.name || "foto-progressi.jpg";
-      const extension = originalName.includes(".")
-        ? originalName.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg"
-        : "jpg";
-      const path = `${client.id}/${session.user.id}/${Date.now()}-${uid()}.${extension}`;
-      uploadedPath = path;
-
-      const { error: uploadError } = await supabase.storage
-        .from("progress-photos")
-        .upload(path, photoFile, {
-          cacheControl: "3600",
-          contentType: photoFile.type || "image/jpeg",
-          upsert: false
-        });
-
-      if (uploadError) throw uploadError;
-
-      const { error } = await supabase.from("progress_photos").insert({
-        client_id: Number(client.id),
-        user_id: session.user.id,
-        photo_date: photoForm.photo_date || today(),
-        photo_type: photoForm.photo_type,
-        file_path: path,
-        notes: photoForm.notes || null
-      });
-
-      if (error) {
-        if (uploadedPath) {
-          await supabase.storage.from("progress-photos").remove([uploadedPath]);
-        }
-        throw error;
-      }
-
-      setPhotoFile(null);
-      setPhotoInputKey(uid());
-      setPhotoForm({
-        photo_date: today(),
-        photo_type: "front",
-        notes: ""
-      });
-
-      await loadClientArea();
-      alert("Foto caricata correttamente.");
-    } catch (error) {
-      alert(error.message || "Errore durante il caricamento della foto.");
-    } finally {
-      setUploadingPhoto(false);
-    }
-  }
-
   async function openStorageFile(bucket, path) {
     const { data, error } = await supabase.storage
       .from(bucket)
@@ -24211,8 +24020,6 @@ function getExerciseHistory(exercise) {
     clientPublishedDiets.find((diet) => String(diet.id) === String(dietPreview.dietId)) ||
     latestDiet ||
     null;
-  const latestCheckin = checkins[0] || null;
-  const latestPhoto = photos[0] || null;
   useEffect(() => {
     if (activeTab !== "diet") return;
     if (dietView !== "pdf") return;
@@ -24258,18 +24065,6 @@ function getExerciseHistory(exercise) {
     if (!lastSeenPostsAt) return true;
     return new Date(post.created_at).getTime() > new Date(lastSeenPostsAt).getTime();
   }).length;
-  const checkinCompletedThisWeek = Boolean(
-    latestCheckin &&
-      clientDate(latestCheckin.checkin_date || latestCheckin.created_at) >= currentWeekStart
-  );
-  const adherenceValue = latestCheckin?.diet_adherence;
-  const adherencePercent =
-    checkinCompletedThisWeek &&
-    adherenceValue !== null &&
-    adherenceValue !== undefined &&
-    String(adherenceValue).trim() !== ""
-      ? Math.max(0, Math.min(100, Number(adherenceValue) * 10))
-      : null;
   const nextWorkoutMinutes = nextWorkoutDay?.estimated_minutes || 60;
   const homeWorkoutOptions = activeWeekDays.map((day, dayIndex) => {
     const dayId = day?.id || `${activePlan?.id || "plan"}-${activePlanWeekNumber}-${dayIndex}`;
@@ -24290,39 +24085,6 @@ function getExerciseHistory(exercise) {
           : setActiveTab("training")
     };
   });
-
-  const clientTimelineItems = [
-    latestCheckin && {
-      id: `timeline-checkin-${latestCheckin.id}`,
-      date: latestCheckin.checkin_date || latestCheckin.created_at,
-      label: "Check-in inviato",
-      text: `Peso ${latestCheckin.weight_kg || "—"} kg · energia ${latestCheckin.energy_level || "—"}/10`,
-      tone: "teal"
-    },
-    latestPhoto && {
-      id: `timeline-photo-${latestPhoto.id}`,
-      date: latestPhoto.photo_date || latestPhoto.created_at,
-      label: "Foto progressi caricata",
-      text: latestPhoto.photo_type || "Foto progressi",
-      tone: "amber"
-    },
-    latestDiet && {
-      id: `timeline-diet-${latestDiet.id}`,
-      date: latestDiet.created_at || latestDiet.start_date,
-      label: "Dieta disponibile",
-      text: latestDiet.title || latestDiet.file_name || "Piano alimentare",
-      tone: "slate"
-    },
-    lastWorkoutLog && {
-      id: `timeline-workout-${lastWorkoutLog.id}`,
-      date: lastWorkoutDate,
-      label: "Ultimo allenamento registrato",
-      text: `${lastWorkoutLog.workout_exercises?.exercise_name || "Serie salvata"}: ${lastWorkoutLog.load_kg || "—"} kg x ${lastWorkoutLog.reps_done || "—"}`,
-      tone: "teal"
-    }
-  ]
-    .filter(Boolean)
-    .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
   if (coachView && canOpenMatteoCoach && coachMobileViewport && !workoutPlayer) return <CoachMobile
     database={supabase} session={session} userProfile={userProfile} linked
@@ -24612,14 +24374,6 @@ function getExerciseHistory(exercise) {
                 ? (weekNumber) => selectWorkoutWeek(activePlan, weekNumber)
                 : null
             }}
-            checkinStatus={{
-              completed: checkinCompletedThisWeek,
-              label: checkinCompletedThisWeek ? "Completato" : "Da compilare",
-              detail: latestCheckin
-                ? `Ultimo: ${formatClientDate(latestCheckin.checkin_date || latestCheckin.created_at)}`
-                : "Nessun check-in inviato",
-              onClick: () => setActiveTab("checkin_preview")
-            }}
             dietStatus={{
               active: Boolean(latestDiet),
               label: latestDiet ? "Attiva" : "Non disponibile",
@@ -24635,9 +24389,7 @@ function getExerciseHistory(exercise) {
             weeklySummary={{
               completedWorkouts: completedWeekDayIds.size,
               trainingWeek: activePlan ? activePlanWeekNumber : null,
-              plannedWorkouts: activeWeekDays.length,
-              checkinCompleted: checkinCompletedThisWeek,
-              adherencePercent
+              plannedWorkouts: activeWeekDays.length
             }}
           />
 
@@ -24784,237 +24536,6 @@ function getExerciseHistory(exercise) {
 
         {activeTab === "update" && <ClientPreview key={userId} mode="progress" token={session.access_token} demoAllowed={previewAllowed}/>}
         {activeTab === "agenda_preview" && previewAllowed && <ClientPreview mode="agenda" token={previewToken}/>}
-        {activeTab === "checkin_preview" && (
-          <div className="space-y-4">
-            <ClientCheckinWizard
-              form={checkinForm}
-              setForm={setCheckinForm}
-              latestCheckin={latestCheckin}
-              onSubmit={saveCheckin}
-              draftKey={checkinDraftKey}
-            />
-
-            <Card className="overflow-hidden">
-              <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
-                <div>
-                  <p className="text-[11px] font-black uppercase tracking-[0.28em] text-teal-700">
-                    Storico
-                  </p>
-                  <h2 className="mt-1 text-xl font-black text-slate-950">
-                    Check-in inviati
-                  </h2>
-                </div>
-                <Pill className="bg-teal-100 text-teal-700">
-                  {checkins.length}
-                </Pill>
-              </div>
-
-              <div className="max-h-[420px] space-y-3 overflow-y-auto p-5">
-                {checkins.map((checkin) => (
-                  <div
-                    key={checkin.id}
-                    className="rounded-2xl border border-slate-200 bg-slate-50 p-4"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-black text-slate-950">
-                          {formatClientDate(checkin.checkin_date)}
-                        </p>
-                        <p className="mt-1 text-sm font-semibold text-slate-500">
-                          Peso {checkin.weight_kg || "—"} kg · Energia {checkin.energy_level || "—"}/10
-                        </p>
-                      </div>
-                      <Pill className="bg-white text-slate-600">
-                        Inviato
-                      </Pill>
-                    </div>
-                    {checkin.notes && (
-                      <p className="mt-3 rounded-xl bg-white p-3 text-sm font-semibold leading-6 text-slate-600">
-                        {checkin.notes}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </Card>
-          </div>
-        )}
-
-        {activeTab === "checkin_preview" && !previewAllowed && (
-          <div className="space-y-5">
-            <Card className="p-5">
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <p className="text-xs font-black uppercase tracking-[0.3em] text-teal-700">
-                    Timeline progressi
-                  </p>
-                  <h2 className="mt-2 text-xl font-black text-slate-950">
-                    Ultimi aggiornamenti
-                  </h2>
-                </div>
-                <Pill className="bg-teal-100 text-teal-700">
-                  {clientTimelineItems.length} eventi
-                </Pill>
-              </div>
-
-              <div className="mt-4 space-y-3">
-                {clientTimelineItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex gap-3 rounded-3xl border border-slate-200 bg-white p-4"
-                  >
-                    <span
-                      className={`mt-1 h-3 w-3 shrink-0 rounded-full ${
-                        item.tone === "teal"
-                          ? "bg-teal-400"
-                          : item.tone === "amber"
-                          ? "bg-amber-400"
-                          : "bg-slate-300"
-                      }`}
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs font-black uppercase tracking-wider text-slate-400">
-                        {formatClientDate(item.date)}
-                      </p>
-                      <p className="mt-1 font-black text-slate-950">
-                        {item.label}
-                      </p>
-                      <p className="mt-1 text-sm font-semibold text-slate-500">
-                        {item.text}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-
-                {clientTimelineItems.length === 0 && (
-                  <Empty
-                    title="Timeline vuota"
-                    text="Quando invierai check-in, foto o allenamenti, li vedrai qui."
-                  />
-                )}
-              </div>
-            </Card>
-
-            <div className="grid gap-5 lg:grid-cols-2">
-              <Card className="overflow-hidden">
-                <div className="border-b border-slate-200 bg-white px-5 py-4">
-                  <p className="text-[11px] font-black uppercase tracking-[0.28em] text-teal-700">
-                    Foto progressi
-                  </p>
-                  <h2 className="mt-1 text-xl font-black text-slate-950">
-                    Carica nuova foto
-                  </h2>
-                </div>
-
-                <form onSubmit={uploadProgressPhoto} className="space-y-3 p-5">
-                  <Input
-                    type="date"
-                    className="text-center appearance-none"
-                    value={photoForm.photo_date}
-                    onChange={(event) =>
-                      setPhotoForm({
-                        ...photoForm,
-                        photo_date: event.target.value
-                      })
-                    }
-                  />
-
-                  <Select
-                    value={photoForm.photo_type}
-                    onChange={(event) =>
-                      setPhotoForm({
-                        ...photoForm,
-                        photo_type: event.target.value
-                      })
-                    }
-                  >
-                    <option value="front">Frontale</option>
-                    <option value="side">Laterale</option>
-                    <option value="back">Posteriore</option>
-                    <option value="other">Altro</option>
-                  </Select>
-
-                  <input
-                    key={photoInputKey}
-                    type="file"
-                    accept="image/*"
-                    onChange={(event) =>
-                      setPhotoFile(event.target.files?.[0] || null)
-                    }
-                    className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold"
-                  />
-
-                  <Textarea
-                    placeholder="Note foto"
-                    value={photoForm.notes}
-                    onChange={(event) =>
-                      setPhotoForm({
-                        ...photoForm,
-                        notes: event.target.value
-                      })
-                    }
-                  />
-
-                  {photoFile && (
-                    <div className="rounded-2xl border border-teal-200 bg-teal-50 p-3 text-sm font-bold text-teal-800">
-                      File selezionato: {photoFile.name}
-                    </div>
-                  )}
-
-                  <Button
-                    type="submit"
-                    disabled={uploadingPhoto}
-                    className="w-full bg-[#07111f] text-white"
-                  >
-                    {uploadingPhoto ? "Caricamento..." : "Carica foto"}
-                  </Button>
-                </form>
-              </Card>
-
-              <Card className="overflow-hidden">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
-                  <div>
-                    <p className="text-[11px] font-black uppercase tracking-[0.28em] text-teal-700">
-                      Archivio
-                    </p>
-                    <h2 className="mt-1 text-xl font-black text-slate-950">
-                      Le tue foto
-                    </h2>
-                  </div>
-                  <Pill className="bg-teal-100 text-teal-700">
-                    {photos.length}
-                  </Pill>
-                </div>
-
-                <div className="grid gap-3 p-5 sm:grid-cols-2">
-                  {photos.map((photo) => (
-                    <button
-                      key={photo.id}
-                      type="button"
-                      onClick={() =>
-                        openStorageFile("progress-photos", photo.file_path)
-                      }
-                      className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left transition hover:border-teal-200 hover:bg-teal-50"
-                    >
-                      <Camera className="text-teal-600" />
-
-                      <p className="mt-2 font-black">{photo.photo_type}</p>
-
-                      <p className="text-sm font-semibold text-slate-500">
-                        {photo.photo_date}
-                      </p>
-                    </button>
-                  ))}
-
-                  {photos.length === 0 && (
-                    <Empty title="Nessuna foto" text="Carica la prima foto." />
-                  )}
-                </div>
-              </Card>
-            </div>
-          </div>
-        )}
-
         {activeTab === "diet" && (
           <div className="space-y-5">
             <DietPdfFullscreenModal

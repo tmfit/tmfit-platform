@@ -31,7 +31,7 @@ async function fetchLinked(database, sessionId) {
   if(!res.ok) throw new Error("Accesso o aggiornamento non disponibile");
   return res.json();
 }
-export default function CoachMobile({ database, session, userProfile, onLogout, onFull, onPushActivation, linked=false, desktop=false, onBack }) {
+export default function CoachMobile({ database, session, userProfile, onLogout, onFull, onPushActivation, linked=false, desktop=false, onBack, initialSessionId="", onSessionOpened }) {
   const userId = session.user.id;
   const readKey = "tmfit_prof_read_activity_" + userId;
   const [clients, setClients] = useState([]);
@@ -129,15 +129,16 @@ export default function CoachMobile({ database, session, userProfile, onLogout, 
   useEffect(() => {
     if (loading || !sessions.length) return;
     const url = new URL(window.location.href);
-    const id = url.searchParams.get("coach_session");
+    const id = String(initialSessionId || url.searchParams.get("coach_session") || "");
     if (!id) return;
     const item = sessions.find((row) => String(row.id) === id);
     if (item) {
       openReport(item);
+      if (initialSessionId) onSessionOpened?.();
       url.searchParams.delete("coach_session");
       window.history.replaceState(null, "", url.pathname + url.search);
     }
-  }, [loading, sessions]);
+  }, [loading, sessions, initialSessionId]);
 
   useEffect(() => {
     if (!selectedId || !selectedOwner) return;
