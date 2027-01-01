@@ -3,6 +3,8 @@ import {useEffect,useRef,useState} from "react";
 import {FolderOpen,CheckCircle2,AlertCircle,ChevronDown,FileSpreadsheet} from "lucide-react";
 import {scanFolder,createClientIndex,readBulkFile,markMultipleFiles,applyExisting,loadOwnedClients,loadExistingVisits,verifySession,commitPreview,clientName} from "../../lib/anthro-bulk.mjs";
 
+import {FIELDS} from "../../lib/anthro-history.mjs";
+
 const dateLabel=d=>d?.split("-").reverse().join("/")||"—";
 const chip={
  ready:["Pronto","bg-teal-50 text-teal-800"],
@@ -11,6 +13,7 @@ const chip={
  conflict:["Conflitto","bg-red-50 text-red-800"],
  empty:["Vuoto","bg-slate-100 text-slate-600"],
  saved:["Importato","bg-teal-100 text-teal-900"],
+ unverified:["Verifica necessaria","bg-amber-50 text-amber-900"],
  failed:["Non importato","bg-red-50 text-red-800"]
 };
 
@@ -76,7 +79,7 @@ export default function HistoryBulkImport({professionalId,supabase,loadExcel,onI
     insert:async payload=>{const {error}=await supabase.from("tmfit_anthropometric_visits").insert(payload);if(error)throw error;},
     onProgress:next=>{if(active.current){setResults(next);setProgress({done:next.length,total:chosen.length});}}
    });
-   if(active.current){setResults(all);setPhase("complete");setConfirmed(false);if(all.some(r=>r.count>0))onImported?.();}
+   if(active.current){setResults(all);setPhase("complete");setConfirmed(false);if(all.some(r=>r.count>0||r.status==="unverified"))onImported?.();}
   }catch{if(active.current){setError("Non è stato possibile verificare l'accesso o l'archivio. Ripeti la scansione prima di riprovare.");setPhase("complete");setConfirmed(false);}}
   finally{lock.current=false;}
  }
@@ -112,17 +115,17 @@ export default function HistoryBulkImport({professionalId,supabase,loadExcel,onI
         <span className={"shrink-0 rounded-full px-2 py-1 text-[10px] font-black "+style}>{label}</span>
        </div>
        {!!r.parsed?.rows?.length&&<details className="mt-2 border-t border-slate-100 pt-2"><summary className="cursor-pointer text-xs font-bold text-slate-700">{result?result.count+" salvate":(r.fresh?.length||0)+" nuove · "+(r.duplicates?.length||0)+" già presenti · "+(r.conflicts?.length||0)+" conflitti"} — {r.parsed.rows.length} visite lette</summary>
-        <div className="mt-2 flex max-h-32 flex-wrap gap-1 overflow-auto">{r.parsed.rows.map(v=><span key={v.measurement_date} className={"rounded-md px-2 py-1 text-xs "+(r.conflicts?.some(x=>x.measurement_date===v.measurement_date)?"bg-red-50 text-red-800":"bg-slate-100 text-slate-600")}>{dateLabel(v.measurement_date)}</span>)}</div>
+        <div className="mt-2 max-h-64 space-y-1 overflow-auto">{r.parsed.rows.map(v=><details key={v.measurement_date} className="rounded-md bg-slate-50 p-2"><summary className={"cursor-pointer text-xs font-semibold "+(r.conflicts?.some(x=>x.measurement_date===v.measurement_date)?"text-red-800":"text-slate-700")}>{dateLabel(v.measurement_date)} · {r.conflicts?.some(x=>x.measurement_date===v.measurement_date)?"Conflitto":r.duplicates?.some(x=>x.measurement_date===v.measurement_date)?"Già presente":"Valori Excel"}</summary><dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs sm:grid-cols-3">{FIELDS.filter(([,key])=>v.measurements[key]!=null).map(([field,key])=><div key={key}><dt className="text-slate-500">{field}</dt><dd className="font-bold text-slate-900">{String(v.measurements[key]).replace(".",",")}</dd></div>)}</dl>{v.measurements.notes&&<p className="mt-2 break-words text-xs text-slate-600">Note: {v.measurements.notes}</p>}</details>)}</div>
        </details>}
        {!!r.parsed?.issues?.length&&<details className="mt-2"><summary className="cursor-pointer text-xs font-bold text-amber-800">{r.parsed.issues.length} problemi nel file</summary><div className="mt-1 max-h-28 overflow-auto text-xs text-amber-900">{r.parsed.issues.map((s,j)=><p key={j}>{s}</p>)}</div></details>}
       </div>
      })}
     </div>
     {phase==="review"&&<>
-     <label className="flex items-start gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-teal-600" checked={confirmed} disabled={!chosenCount} onChange={e=>setConfirmed(e.target.checked)}/> Ho verificato i nominativi e confermo l'importazione di sole visite nuove per i clienti selezionati.</label>
+     <label className="flex items-start gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-teal-600" checked={confirmed} disabled={!chosenCount} onChange={e=>setConfirmed(e.target.checked)}/> Ho verificato i nominativi, le date e i valori e confermo l'importazione di sole visite nuove per i clienti selezionati.</label>
      <button type="button" disabled={!confirmed||!chosenCount} onClick={save} className="w-full rounded-xl bg-teal-300 p-3 text-sm font-black text-slate-950 disabled:opacity-40">Importa {chosenCount} visite · {chosen.length} clienti</button>
     </>}
-    {phase==="complete"&&<div role="status" className="rounded-xl bg-teal-50 p-3 text-sm font-bold text-teal-900"><CheckCircle2 size={17} className="mr-1 inline"/>{totalSaved} visite importate · {results.filter(r=>r.status==="saved").length} clienti. {results.filter(r=>["conflict","failed"].includes(r.status)).length} file non salvati. Scansiona di nuovo per eventuali nuovi tentativi: i dati già presenti saranno esclusi.</div>}
+    {phase==="complete"&&<div role="status" className="rounded-xl bg-teal-50 p-3 text-sm font-bold text-teal-900"><CheckCircle2 size={17} className="mr-1 inline"/>{totalSaved} visite importate e verificate · {results.filter(r=>r.status==="saved").length} clienti. {results.filter(r=>["conflict","failed"].includes(r.status)).length} file non salvati. {results.filter(r=>r.status==="unverified").length>0&&<span className="text-amber-900">{results.filter(r=>r.status==="unverified").length} file salvati ma da verificare. </span>} Scansiona di nuovo per eventuali nuovi tentativi: i dati già presenti saranno esclusi.</div>}
    </>}
   </div>}
  </section>;

@@ -108,3 +108,31 @@ test("commit does not save when not selected or cancelled",async()=>{
  assert.deepEqual(await commitPreview(opts),[]);
  assert.deepEqual(await commitPreview({...opts,selected:new Set([records[0].key]),isCancelled:()=>true}),[]);
 });
+
+test("every clinical field and date survives XLSX decoding and verified persistence without crossover",async()=>{
+ const values=[72.45,99.1,110.2,32.3,81.4,94.5,55.6,10.7,11.8,12.9,13.1,14.2,15.3,16.4,94.4,1.052,20.23,79.77,23.65];
+ const measurements=Object.fromEntries(FIELDS.map(([,key],i)=>[key,values[i]]));
+ Object.assign(measurements,{source_sex:"M",source_workbook_age:30,source_height_cm:175,notes:"Nota di prova"});
+ const records=await scan([
+  makeFile("Mario Rossi","Mario Rossi",[["18/12/2026",...values,"Nota di prova"]]),
+  makeFile("Luisa Bianchi","Luisa Bianchi",[[46374,81.2]])
+ ]);
+ assert.equal(records[0].fresh[0].measurement_date,"2026-12-18");
+ assert.deepEqual(records[0].fresh[0].measurements,measurements);
+ assert.equal(records[1].fresh[0].measurement_date,"2026-12-18");
+ const store=new Map();
+ const result=await commitPreview({records,selected:new Set(records.map(r=>r.key)),index,professionalId:owner,loadExisting:async id=>store.get(id)||[],insert:async rows=>{store.set(rows[0].client_id,structuredClone(rows));}});
+ assert.ok(result.every(r=>r.status==="saved"&&r.count===1));
+ assert.deepEqual(store.get(1)[0].measurements,measurements);
+ assert.equal(store.get(2)[0].measurements.weight_kg,81.2);
+});
+test("write acknowledgement alone is not success if stored values differ or cannot be read",async()=>{
+ const records=await scan([makeFile("Mario Rossi","Mario Rossi")]);
+ let wrote=false;
+ const args={records,selected:new Set([records[0].key]),index,professionalId:owner,insert:async()=>{wrote=true;}};
+ const mismatch=await commitPreview({...args,loadExisting:async()=>wrote?[{measurement_date:"2026-12-01",measurements:{weight_kg:999}}]:[]});
+ assert.equal(mismatch[0].status,"unverified");assert.equal(mismatch[0].count,0);
+ wrote=false;
+ const offline=await commitPreview({...args,loadExisting:async()=>{if(wrote)throw Error("offline");return [];}});
+ assert.equal(offline[0].status,"unverified");assert.equal(offline[0].count,0);
+});
