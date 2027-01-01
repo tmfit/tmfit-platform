@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
 import {Activity,CalendarDays,BookOpen,ChevronDown,ChevronRight,RefreshCw,Search} from "lucide-react";
+import {readPersonalAgenda} from "../../lib/integrated-agenda.mjs";
 const card="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm";
 const fmt=(n)=>Number(n).toLocaleString("it-IT",{maximumFractionDigits:2});
 const dateLabel=(value)=>new Date(value+"T12:00:00").toLocaleDateString("it-IT",{day:"2-digit",month:"short",year:"numeric"});
@@ -76,14 +77,26 @@ function Progress({token,demoAllowed=false}){
  {demo&&<p className="px-1 text-center text-[11px] font-semibold text-slate-500">Dati di prova · Separati dal diario reale</p>}
  </div>;
 }
-function Agenda({token,home,onOpen}){
- const {result,error,busy,reload}=usePreview(token,"agenda");
+function usePersonalAgenda(db,token,online){
+ const [result,setResult]=useState(null),[error,setError]=useState(false),[busy,setBusy]=useState(true),[refresh,setRefresh]=useState(0);
+ useEffect(()=>{
+  let cancelled=false,running=false;
+  setResult(null);setError(false);
+  if(!db||!token||!online){setBusy(false);return;}
+  const load=async()=>{if(cancelled||running)return;running=true;setBusy(true);try{const data=await readPersonalAgenda(db);if(!cancelled){setResult(data);setError(false);}}catch{if(!cancelled){setResult(null);setError(true);}}finally{running=false;if(!cancelled)setBusy(false);}};
+  void load();const visible=()=>{if(!document.hidden)void load();};const timer=setInterval(visible,30000);document.addEventListener("visibilitychange",visible);window.addEventListener("focus",visible);
+  return()=>{cancelled=true;clearInterval(timer);document.removeEventListener("visibilitychange",visible);window.removeEventListener("focus",visible);};
+ },[db,token,online,refresh]);
+ return {result,error,busy,reload:()=>setRefresh(n=>n+1)};
+}
+function Agenda({token,db,online=true,home,onOpen,onReauthenticate}){
+ const {result,error,busy,reload}=usePersonalAgenda(db,token,online);
  const now=new Date(),parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now).filter(p=>p.type!=="literal").map(p=>[p.type,p.value])),date=parts.year+"-"+parts.month+"-"+parts.day,clock=parts.hour+":"+parts.minute;
  const sorted=[...(result?.appointments||[])].sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
- const future=sorted.filter(item=>item.date>date||(item.date===date&&item.end>=clock)),past=sorted.filter(item=>item.date<date||(item.date===date&&item.end<clock));
+ const future=sorted.filter(item=>item.date>date||(item.date===date&&item.end>clock));
  const row=item=><div key={item.id} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-teal-100 text-teal-800"><CalendarDays size={21}/></span><div className="min-w-0 flex-1"><p className="font-black">{categories[item.cat]||"Appuntamento"}</p><p className="mt-1 text-xs font-semibold text-slate-600">{dateLabel(item.date)} · {item.start}–{item.end}</p></div></div>;
  if(home)return <button type="button" onClick={onOpen} className={card+" flex w-full items-center gap-3 text-left"}><CalendarDays className="shrink-0 text-teal-700" size={23}/><span className="min-w-0 flex-1"><span className="block text-sm font-black">Prossimo appuntamento</span><span className="block text-xs text-slate-600">{future[0]?dateLabel(future[0].date)+" · "+future[0].start:busy?"Aggiornamento…":error?"Apri l’agenda per riprovare":"Nessun appuntamento assegnato"}</span></span><ChevronRight className="shrink-0 text-slate-500" size={18}/></button>;
- return <div className="space-y-4"><section className="rounded-3xl bg-[#07111f] p-5 text-white"><CalendarDays size={25} className="text-teal-300"/><h2 className="mt-3 text-2xl font-black">Agenda</h2><p className="mt-1 text-sm text-slate-300">Appuntamenti assegnati dal tuo professionista</p></section><Status {...{busy,error,reload}}/><section className={card}><h3 className="mb-3 text-lg font-black">Prossimi appuntamenti</h3><div className="space-y-2">{future.map(row)}{!future.length&&!busy&&<p className="text-sm text-slate-500">Nessun appuntamento in programma.</p>}</div>{result&&!result.connected&&<p className="mt-3 text-xs text-slate-500">In attesa del primo collegamento dall'Agenda TMFIT.</p>}</section>{past.length>0&&<section className={card}><h3 className="mb-3 font-black">Appuntamenti passati</h3><div className="space-y-2">{past.map(row)}</div></section>}</div>;
+ return <div className="space-y-4"><section className="rounded-3xl bg-[#07111f] p-5 text-white"><CalendarDays size={25} className="text-teal-300"/><h2 className="mt-3 text-2xl font-black">Agenda</h2><p className="mt-1 text-sm text-slate-300">Appuntamenti assegnati dal tuo professionista</p></section>{!online?<div role="status" className={card}>Collegati a Internet per visualizzare gli appuntamenti.</div>:!token?<div className={card}>Accedi per visualizzare la tua agenda. <button onClick={onReauthenticate} className="font-bold underline">Accedi</button></div>:<Status {...{busy,error,reload}}/>}<section className={card}><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-lg font-black">Prossimi appuntamenti</h3><button type="button" disabled={!online||!token||busy} onClick={reload} className="flex items-center gap-1 rounded-xl bg-slate-50 p-2 text-xs font-bold text-slate-700" aria-label="Aggiorna agenda"><RefreshCw size={16}/></button></div><div className="space-y-2">{future.map(row)}{result&&!future.length&&!busy&&!error&&<p className="text-sm text-slate-500">Nessun appuntamento in programma.</p>}</div></section></div>;
 }
 function Library(){
  const [category,setCategory]=useState("Tutti"),[search,setSearch]=useState("");
