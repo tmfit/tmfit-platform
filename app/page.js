@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import ClientHomePanel from "../components/client/ClientHomePanel";
 import ClientPreview from "../components/client/ClientPreview";
 import HistoryImport from "../components/admin/HistoryImport";
+import HistoryBulkImport from "../components/admin/HistoryBulkImport";
 import WorkoutCompletionPanel from "../components/client/WorkoutCompletionPanel";
 import useWorkoutSync from "../components/client/useWorkoutSync";
 import useWorkoutDraft from "../components/client/useWorkoutDraft";
@@ -7540,7 +7541,7 @@ async function loadWorkoutExcelLibrary() {
   await new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.id = "tmfit-xlsx-library";
-    script.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+    script.src = "/vendor/xlsx-0.20.3.min.js";
     script.async = true;
     script.onload = resolve;
     script.onerror = () => reject(new Error("Libreria Excel non caricata. Controlla la connessione e riprova."));
@@ -10758,6 +10759,7 @@ function ManualSupplementProtocol({clientId, professionalId}) {
 
 
 function ProfessionalDashboard({ session, userProfile, onLogout }) {
+  const [anthroBulkRefresh,setAnthroBulkRefresh] = useState(0);
   const [activeTab, setActiveTab] = usePersistedState("tmfit_pro_tab", "clients");
   useEffect(() => { if (!["clients", "programs", "update", "diets", "reports"].includes(activeTab)) setActiveTab("clients"); }, [activeTab]);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -15016,9 +15018,12 @@ const inactiveDietCount = diets.filter((diet) => !isRecordActive(diet)).length;
               </Card>
 
               {clientPanel === "visits" && (
-                selectedClient?.id && String(selectedClient.professional_id) === String(session.user.id)
-                  ? <HistoryImport key={session.user.id+":"+selectedClient.id} client={selectedClient} professionalId={session.user.id} supabase={supabase} loadExcel={loadWorkoutExcelLibrary}/>
-                  : <Card className="p-5"><Empty title="Seleziona un cliente" text="Scegli il cliente per consultare lo storico e caricare il file Excel."/></Card>
+                <div className="space-y-3">
+                  <HistoryBulkImport key={session.user.id} professionalId={session.user.id} supabase={supabase} loadExcel={loadWorkoutExcelLibrary} onImported={()=>setAnthroBulkRefresh(n=>n+1)}/>
+                  {selectedClient?.id && String(selectedClient.professional_id) === String(session.user.id)
+                    ? <HistoryImport key={session.user.id+":"+selectedClient.id} client={selectedClient} professionalId={session.user.id} supabase={supabase} loadExcel={loadWorkoutExcelLibrary} refreshSignal={anthroBulkRefresh}/>
+                    : <Card className="p-5"><Empty title="Seleziona un cliente" text="Scegli il cliente per consultare lo storico e caricare il file Excel."/></Card>}
+                </div>
               )}
 
               {clientPanel === "overview" && (
