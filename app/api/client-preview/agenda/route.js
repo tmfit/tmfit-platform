@@ -18,6 +18,18 @@ export async function POST(req){
   if(linkError)throw linkError;if(!link)return reply({error:"Collegamento non disponibile"},403);
   const raw=await req.text();if(raw.length>150000)return reply({error:"Dati troppo grandi"},413);
   const body=JSON.parse(raw);
+  // Private directory for the authenticated personal-agenda bridge only.
+  if(body.mode==="clients"){
+   if(Number(bridge.client_id)!==14)return reply({error:"Non autorizzato"},403);
+   const clients=[];
+   for(let from=0;;from+=250){
+    const {data:rows,error:directoryError}=await db.from("clients").select("id,first_name,last_name").eq("active",true).not("user_id","is",null).order("id").range(from,from+249);
+    if(directoryError)throw directoryError;
+    clients.push(...(rows||[]).map(row=>({id:row.id,name:[row.first_name,row.last_name].filter(Boolean).join(" ").trim()})).filter(row=>row.name));
+    if((rows||[]).length<250)break;
+   }
+   return reply({clients});
+  }
   if(!Number.isSafeInteger(body.revision)||body.revision<0||!Array.isArray(body.appointments)||body.appointments.length>1000)return reply({error:"Dati non validi"},400);
   const ids=new Set(),appointments=[];
   for(const item of body.appointments){
